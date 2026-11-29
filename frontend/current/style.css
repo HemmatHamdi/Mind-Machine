@@ -53,9 +53,13 @@ button, input, textarea { font: inherit; }
 .brand {
   gap: .65rem;
   color: #fff;
+  padding: 0;
+  border: 0;
+  background: transparent;
   font-size: 1.18rem;
   font-weight: 800;
   text-decoration: none;
+  cursor: pointer;
 }
 
 .brand-mark, .message-avatar {
@@ -82,9 +86,11 @@ button, input, textarea { font: inherit; }
   padding: .35rem .9rem;
   border: 1px solid transparent;
   border-radius: 999px;
+  background: transparent;
   color: #e9f3ef;
   font-size: .94rem;
   text-decoration: none;
+  cursor: pointer;
   transition: background-color .18s ease, border-color .18s ease;
 }
 
@@ -100,6 +106,7 @@ button, input, textarea { font: inherit; }
 }
 
 .hero-copy h1 {
+  width: fit-content;
   max-width: 46rem;
   margin: .25rem 0 .55rem;
   font-size: clamp(1.8rem, 4vw, 2.8rem);
@@ -125,6 +132,8 @@ button, input, textarea { font: inherit; }
   width: min(100% - 2rem, 880px);
   margin: -1.55rem auto 3rem;
 }
+
+.page-view[hidden] { display: none !important; }
 
 .privacy-note {
   margin: 0 0 .8rem;

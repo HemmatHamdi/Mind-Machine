@@ -6,7 +6,7 @@ prototype**, not a complete educational adviser or a deployed production service
 
 ## What works now
 
-- FastAPI `POST /chat`: `message` plus optional recent-turn context → `reply`
+- FastAPI `POST /chat`: `message` plus optional recent-message context → `reply`
   and, for pathway-choice requests, optional guidance `actions`; HTTP Basic
   authentication and single-process per-user rate limiting remain enabled.
 - The chat sends at most the 10 most recent messages as temporary context. It is
@@ -25,9 +25,9 @@ prototype**, not a complete educational adviser or a deployed production service
 - The chat offers either a school-counselor handover or a separate 18-question
   interest exercise when a student asks the bot to choose a pathway. The exercise
   shows an interest profile, not a pathway recommendation.
-- The chat and question pages are separate (`/` and `/questions`). The current
-  browser interface is served from `frontend/current/`; older interfaces are
-  preserved under `frontend/legacy_*` and are not mounted.
+- Chat and interest exploration are separate in-page views at `/`. Switching
+  views keeps the same address and browser tab. The current interface is served
+  from `frontend/current/`; older interfaces are preserved under `frontend/legacy_*`.
 
 This is a local demo, not a complete or legally authoritative education guide.
 The corpus includes reviewed media reports and a team-reviewed scan; it is not
@@ -67,8 +67,8 @@ uvicorn approved_main:app --host 127.0.0.1 --port 8000 --workers 1
 ```
 
 The setup steps leave any existing `.env` intact. Open `http://127.0.0.1:8000/`
-for chat, `http://127.0.0.1:8000/questions` for the separate question cards, or
-`/docs` for the API documentation. The interface and RIASEC endpoints work
+for chat and use the **أسئلة الاستكشاف** tab at the top for the question cards,
+or open `/docs` for API documentation. The interface and RIASEC endpoints work
 without a model key; model-backed factual replies stay disabled until the
 approval flag is explicitly enabled.
 

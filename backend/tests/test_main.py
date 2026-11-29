@@ -37,28 +37,27 @@ def authenticated_client():
     return client
 
 
-def test_current_frontend_is_served_from_the_separate_frontend_folder():
+def test_current_frontend_serves_both_views_from_the_same_page():
     client = TestClient(create_app())
 
     page = client.get("/")
     assert page.status_code == 200
     assert "اسأل براحتك" in page.text
+    assert 'data-view="questions"' in page.text
+    assert 'id="questions-page"' in page.text
+    assert 'id="question-card"' in page.text
+    assert 'href="/questions"' not in page.text
     assert 'href="/static/style.css"' in page.text
-    assert 'id="quiz"' not in page.text
     assert client.get("/static/app.js").status_code == 200
+    assert client.get("/static/questions.js").status_code == 200
     assert client.get("/static/style.css").status_code == 200
-    questions = client.get("/questions")
-    assert questions.status_code == 200
-    assert 'id="question-card"' in questions.text
-    assert 'class="source-details"' in questions.text
-    assert "السؤال السابق" in questions.text
-    questions_script = client.get("/static/questions.js")
-    assert questions_script.status_code == 200
-    assert "holland_suggestion" not in questions_script.text
+    assert client.get("/questions").status_code == 404
+    questions_script = client.get("/static/questions.js").text
+    assert "holland_suggestion" not in questions_script
     chat_script = client.get("/static/app.js").text
     assert "localStorage" not in chat_script
     assert "sessionStorage" not in chat_script
-    assert "history" in chat_script
+    assert "showView" in chat_script
 
 
 @pytest.mark.parametrize("message", ["Hello", "  Hello  ", "اشرح معنى API", "x" * 4000])

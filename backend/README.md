@@ -21,11 +21,12 @@ requests return the school-counselor and interest-exploration actions instead of
 choosing a path. No vector database, embeddings, new account, network scraper or
 paid fallback is needed. The response is `reply` with optional `actions`.
 
-The same FastAPI app also serves the current chat from `../frontend/current/` at
-`/`, the separate 18-question interest page at `/questions`, and assets under
-`/static/`. It provides `/sources`, `/riasec/items`, and `/riasec/score`; these
-local routes do not call Gemini. The question page shows an interest profile
-only, not the unvalidated pathway mapping returned by the scoring API.
+The same FastAPI app serves both in-page views from `../frontend/current/` at `/`
+and assets under `/static/`. Switching between chat and the 18-question interest
+view does not change the URL or open a new tab. The backend provides `/sources`,
+`/riasec/items`, and `/riasec/score`; these local routes do not call Gemini. The
+interest view shows a profile only, not the unvalidated pathway mapping returned
+by the scoring API.
 The two older interfaces under `../frontend/legacy_*` are preserved for reference
 and are not served by the backend.
 
@@ -169,12 +170,13 @@ also work with model generation disabled and do not spend inference quota.
 
 ## Test the API
 
-Open `http://localhost:8000/` for the Arabic chat and
-`http://localhost:8000/questions` for the separate question cards. Enter an HTTP
-Basic username/password created with `create_chat_user.py`, type a question and
-press **إرسال**. The chat sends one `POST /chat` only on button press and includes
-at most 10 recent messages. It does not save history or automatically retry. Refresh
-clears the visible conversation. The password is not saved by the app.
+Open `http://localhost:8000/` for the Arabic chat. Use **أسئلة الاستكشاف** in
+the top navigation to switch to the question cards without leaving the page or
+changing the address. Enter an HTTP Basic username/password created with
+`create_chat_user.py`, type a question and press **إرسال**. The chat sends one
+`POST /chat` only on button press and includes at most 10 recent messages. It
+does not save history or automatically retry. Refresh clears the visible
+conversation. The password is not saved by the app.
 Deterministic guidance and pathway-choice options work with model execution
 disabled; factual model-backed chat returns `503`.
 

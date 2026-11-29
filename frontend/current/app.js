@@ -8,6 +8,24 @@ function scrollToLatest() {
   transcript.scrollTop = transcript.scrollHeight;
 }
 
+function showView(view) {
+  const questions = view === "questions";
+  $("chat-page").hidden = questions;
+  $("questions-page").hidden = !questions;
+  $("chat-hero").hidden = questions;
+  $("questions-hero").hidden = !questions;
+  document.title = questions ? "مساري | أسئلة الاستكشاف" : "مساري | المحادثة";
+
+  document.querySelectorAll(".page-nav [data-view]").forEach((button) => {
+    const active = button.dataset.view === view;
+    button.classList.toggle("active", active);
+    button.setAttribute("aria-pressed", String(active));
+  });
+
+  window.scrollTo(0, 0);
+  $(questions ? "questions-title" : "chat-title").focus();
+}
+
 function appendMessage(
   role, text, {actions = [], isError = false, remember = true} = {},
 ) {
@@ -46,13 +64,12 @@ function renderActions(actions) {
   cards.className = "action-cards";
   for (const action of actions) {
     if (action.id === "explore_interests") {
-      const link = document.createElement("a");
-      link.className = "action-card";
-      link.href = "/questions";
-      link.target = "_blank";
-      link.rel = "noopener";
-      addActionText(link, action);
-      cards.append(link);
+      const button = document.createElement("button");
+      button.className = "action-card";
+      button.type = "button";
+      addActionText(button, action);
+      button.addEventListener("click", () => showView("questions"));
+      cards.append(button);
       continue;
     }
     if (action.id === "school_counselor") {
@@ -237,6 +254,10 @@ document.querySelectorAll(".prompt-chip").forEach((button) => {
     $("message-input").value = button.dataset.prompt || "";
     $("message-input").focus();
   });
+});
+
+document.querySelectorAll(".brand[data-view], .page-nav [data-view]").forEach((button) => {
+  button.addEventListener("click", () => showView(button.dataset.view));
 });
 
 $("clear-chat").addEventListener("click", () => {

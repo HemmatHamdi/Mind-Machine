@@ -1,3 +1,4 @@
+(() => {
 const $ = (id) => document.getElementById(id);
 const answers = new Map();
 let items = [];
@@ -211,3 +212,4 @@ async function init() {
 }
 
 init();
+})();

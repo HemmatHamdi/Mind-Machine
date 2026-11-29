@@ -167,10 +167,6 @@ def create_app(
     async def home():
         return FileResponse(STATIC_DIR / "index.html")
 
-    @app.get("/questions", include_in_schema=False)
-    async def questions():
-        return FileResponse(STATIC_DIR / "questions.html")
-
     app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
 
     return app
