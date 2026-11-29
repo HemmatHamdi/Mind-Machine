@@ -22,6 +22,30 @@ financial culture assessment, second-language restrictions, guidance meetings,
 exam Arabization, attendance, projects and transfer after failing second-year
 General Secondary. Original Ministry/Gazette records remain pending and excluded.
 
+## Quick start (checkpoint)
+
+**How to run**
+
+```bash
+cd backend
+python -m venv .venv
+. .venv/bin/activate
+pip install -r requirements.txt
+cp .env.example .env
+python create_chat_user.py --username demo
+uvicorn approved_main:app --host 127.0.0.1 --port 8000 --workers 1
+```
+
+Then open `http://127.0.0.1:8000/docs` and try `POST /chat`.
+
+**API key**
+
+Put your own `GEMINI_API_KEY` (Google AI Studio, free tier) in the private `.env` file inside `backend/`. Never commit it. Live model calls stay off until `GEMINI_EXECUTION_APPROVED=true` is set in `.env`.
+
+**Screenshot**
+
+`docs/screenshot.png`: a screenshot from running the app locally.
+
 ## Current request flow
 
 `/chat → authentication + rate limit → local FAQ retrieval → Gemini → citation
