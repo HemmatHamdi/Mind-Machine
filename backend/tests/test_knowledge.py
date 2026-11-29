@@ -217,7 +217,7 @@ def test_model_does_not_choose_a_path_for_a_student():
     reply = asyncio.run(adapter.generate(
         "أنا بحب الرسم وبناء المجسمات، أي مسار أختار؟"
     ))
-    assert reply == NO_EVIDENCE_REPLY
+    assert "مش هختار المسار بدلًا منك" in reply
 
 
 def test_authenticated_unsupported_chat_returns_handover_without_network(
@@ -268,7 +268,7 @@ def test_authenticated_counselor_questions_use_local_guidance(monkeypatch):
 
     question = (
         "أنا في تالتة إعدادي وبحب الرسم وبناء المجسمات. "
-        "اديني ٣ أسئلة أسألهم للمرشد عشان أختار المسار بنفسي."
+        "اديني ٣ أسئلة أسألهم للمرشد عشان أختار المسار."
     )
     with TestClient(build_app(client_factory=forbidden)) as client:
         response = client.post(

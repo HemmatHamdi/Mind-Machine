@@ -6,8 +6,12 @@ prototype**, not a complete educational adviser or a deployed production service
 
 ## What works now
 
-- FastAPI `POST /chat`: `{"message":"..."}` → `{"reply":"..."}`, with HTTP Basic
-  authentication and single-process per-user rate limiting.
+- FastAPI `POST /chat`: `message` plus optional recent-turn context → `reply`
+  and, for pathway-choice requests, optional guidance `actions`; HTTP Basic
+  authentication and single-process per-user rate limiting remain enabled.
+- The chat sends at most the 10 most recent messages as temporary context. It is
+  held in the open page only; refresh clears the conversation and the server
+  does not store it.
 - Local Arabic keyword/BM25 retrieval over 24 reviewed evidence summaries. The
   corpus covers Maspero FAQs, a reviewed scan of decree 150/2026, a report of
   decree 213/2025, and a Cairo Governorate admissions explainer. Each source's
@@ -15,17 +19,22 @@ prototype**, not a complete educational adviser or a deployed production service
 - Optional Gemini 3.5 Flash-Lite generation. It is disabled by default, uses
   retrieved evidence only, checks citation IDs, and has no automatic retry or
   paid fallback.
-- Deterministic RIASEC questionnaire/scoring endpoints. When `/chat` is enabled,
-  introductions, ambiguous computer-science questions, and counselor prompts can
+- Deterministic RIASEC questionnaire/scoring endpoints. Introductions, ambiguous
+  computer-science questions, counselor prompts, and pathway-choice handovers can
   be answered without a model request.
-- The active browser interface is served from `frontend/current/`; the older
-  interfaces are preserved under `frontend/legacy_*` and are not mounted.
+- The chat offers either a school-counselor handover or a separate 18-question
+  interest exercise when a student asks the bot to choose a pathway. The exercise
+  shows an interest profile, not a pathway recommendation.
+- The chat and question pages are separate (`/` and `/questions`). The current
+  browser interface is served from `frontend/current/`; older interfaces are
+  preserved under `frontend/legacy_*` and are not mounted.
 
 This is a local demo, not a complete or legally authoritative education guide.
 The corpus includes reviewed media reports and a team-reviewed scan; it is not
 equivalent to direct verification of every rule against an original government
 publication. Unsupported questions receive a referral instead of a model-memory
-answer.
+answer. The 18REST survey's Arabic wording has not been reviewed by a specialist;
+its result is not evidence that a Baccalaureate pathway is suitable for a student.
 
 ## Quick start
 
@@ -57,10 +66,11 @@ python create_chat_user.py --username demo
 uvicorn approved_main:app --host 127.0.0.1 --port 8000 --workers 1
 ```
 
-The setup steps leave any existing `.env` intact. Open `http://127.0.0.1:8000/` for the
-active interface or `/docs` for the API documentation. The interface and the
-RIASEC endpoints work without a model key; chat generation stays disabled until
-the approval flag is explicitly enabled.
+The setup steps leave any existing `.env` intact. Open `http://127.0.0.1:8000/`
+for chat, `http://127.0.0.1:8000/questions` for the separate question cards, or
+`/docs` for the API documentation. The interface and RIASEC endpoints work
+without a model key; model-backed factual replies stay disabled until the
+approval flag is explicitly enabled.
 
 ## Setup and API testing
 

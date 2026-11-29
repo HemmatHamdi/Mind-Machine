@@ -1,181 +1,251 @@
 const $ = (id) => document.getElementById(id);
-let items = [], scale = {}, types = {};
-let pathways = null;
-let pathwayRules = null;
-let current = null;      // last scored result: {answers, result}
-const history = [];      // previous scored states, for Undo
+const conversation = [];
+const MAX_HISTORY_MESSAGES = 10;
+const MAX_HISTORY_TEXT = 1_200;
 
-const say = (text) => { $("status").textContent = text; };
-
-function readAnswers() {
-  const answers = {};
-  for (const it of items) {
-    const checked = document.querySelector(`input[name="${it.id}"]:checked`);
-    if (checked) answers[it.id] = Number(checked.value);
-  }
-  return answers;
+function scrollToLatest() {
+  const transcript = $("transcript");
+  transcript.scrollTop = transcript.scrollHeight;
 }
 
-function fillAnswers(answers) {
-  for (const it of items) {
-    document.querySelectorAll(`input[name="${it.id}"]`).forEach((r) => {
-      r.checked = answers[it.id] === Number(r.value);
-    });
+function appendMessage(
+  role, text, {actions = [], isError = false, remember = true} = {},
+) {
+  if (remember) {
+    conversation.push({role, text});
+    if (conversation.length > MAX_HISTORY_MESSAGES) conversation.shift();
   }
+
+  const article = document.createElement("article");
+  article.className = `message ${role === "user" ? "user-message" : "assistant-message"}`;
+  if (isError) article.classList.add("message-error");
+
+  const avatar = document.createElement("span");
+  avatar.className = "message-avatar";
+  avatar.setAttribute("aria-hidden", "true");
+  avatar.textContent = role === "user" ? "أ" : "م";
+
+  const body = document.createElement("div");
+  body.className = "message-body";
+  const name = document.createElement("p");
+  name.className = "message-name";
+  name.textContent = role === "user" ? "أنت" : "مساري";
+  const content = document.createElement("p");
+  content.className = "message-text";
+  content.textContent = text;
+  body.append(name, content);
+  article.append(avatar, body);
+  $("transcript").append(article);
+
+  if (actions.length) renderActions(actions);
+  scrollToLatest();
 }
 
-function render(result, changes) {
-  const box = $("result");
-  box.replaceChildren();
-  const h = document.createElement("h3");
-  h.textContent = "نتيجة اهتماماتك (كود: " + result.code + ")";
-  box.append(h);
-  for (const t of result.ranking) {
-    const p = document.createElement("div");
-    const prev = changes && changes[t] !== undefined ? changes[t] : null;
-    p.textContent = `${types[t]}: ${result.percent[t]}%` + (prev ? ` (${prev})` : "");
-    const bar = document.createElement("div");
-    bar.className = "bar";
-    const fill = document.createElement("span");
-    fill.style.width = result.percent[t] + "%";
-    bar.append(fill);
-    box.append(p, bar);
-  }
-  renderSuggestion(result, box);
-  renderCompare(result);
-  if (result.tie_broken_by_fixed_order) {
-    const n = document.createElement("p");
-    n.textContent = "تنبيه: فيه تعادل في الدرجات، والترتيب بين المتعادلين بالترتيب الثابت R I A S E C.";
-    box.append(n);
-  }
-}
-
-function renderSuggestion(result, box) {
-  const s = result.holland_suggestion;
-  if (!s) return;
-  const p = document.createElement("p");
-  p.className = "suggestion";
-  p.textContent = (s.close ? "أقرب مساراتك حسب نظرية Holland (متقاربين): " : "أقرب مسار حسب نظرية Holland: ") + s.nearest.join(" / ");
-  const n = document.createElement("p");
-  n.className = "note";
-  n.textContent = "ده اقتراح من نظرية عامة (Holland)، مش قاعدة رسمية ولا متحقق منها في مصر. لو غيّرت إجاباتك النتيجة ممكن تتغير. حدود الطريقة: " + pathwayRules.limits_ar.join(" ") + " المصدر: " + pathwayRules.source_title + " - " + pathwayRules.source_url;
-  box.append(p, n);
-}
-
-function renderCompare(result) {
-  const box = $("compare");
-  box.replaceChildren();
-  const chosen = $("pathway").value;
-  if (!chosen || !result) return;
-  const p = document.createElement("p");
-  p.textContent = `المسار اللي اخترته: ${chosen}. أعلى اهتماماتك: ${result.ranking.slice(0, 3).map((t) => types[t]).join("، ")} (كود ${result.code}). ` + pathways.no_mapping_note;
-  box.append(p);
-}
-
-async function scoreNow() {
-  const answers = readAnswers();
-  if (Object.keys(answers).length < items.length) {
-    say(`لسه فيه ${items.length - Object.keys(answers).length} سؤال من غير إجابة. جاوب على كل الأسئلة الأول.`);
-    return;
-  }
-  const res = await fetch("/riasec/score", {
-    method: "POST", headers: {"Content-Type": "application/json"},
-    body: JSON.stringify({answers}),
-  });
-  if (!res.ok) { say("حصل خطأ في الحساب، حاول تاني."); return; }
-  const result = await res.json();
-  const diffs = {};
-  let message = "تم حساب النتيجة.";
-  if (current) {
-    history.push(current);
-    const changed = [];
-    for (const t of Object.keys(types)) {
-      const d = result.percent[t] - current.result.percent[t];
-      if (d !== 0) { diffs[t] = (d > 0 ? "+" : "") + d + " عن قبل"; changed.push(t); }
+function renderActions(actions) {
+  const cards = document.createElement("div");
+  cards.className = "action-cards";
+  for (const action of actions) {
+    if (action.id === "explore_interests") {
+      const link = document.createElement("a");
+      link.className = "action-card";
+      link.href = "/questions";
+      link.target = "_blank";
+      link.rel = "noopener";
+      addActionText(link, action);
+      cards.append(link);
+      continue;
     }
-    message = changed.length
-      ? "النتيجة اتغيرت في: " + changed.map((t) => types[t]).join("، ") + "."
-      : "النتيجة زي ما هي، مفيش تغيير.";
+    if (action.id === "school_counselor") {
+      const button = document.createElement("button");
+      button.className = "action-card";
+      button.type = "button";
+      addActionText(button, action);
+      button.addEventListener("click", () => {
+        appendMessage("user", "هرجع للمرشد المدرسي.");
+        appendMessage(
+          "assistant",
+          "تمام. المرشد يقدر يراجع معاك المعلومات الرسمية وظروف مدرستك. لو حبيت، ابعتلي بعد كلامكم النقطة اللي محتاج تفهمها ونكمل من عندها.",
+        );
+      });
+      cards.append(button);
+    }
   }
-  current = {answers, result};
-  $("undo").disabled = history.length === 0;
-  render(result, diffs);
-  say(message);
+  if (cards.childElementCount) {
+    $("transcript").append(cards);
+    scrollToLatest();
+  }
 }
 
-function undo() {
-  if (!history.length) return;
-  current = history.pop();
-  fillAnswers(current.answers);
-  render(current.result);
-  $("undo").disabled = history.length === 0;
-  say("رجعت لآخر نتيجة قبل التعديل.");
+function addActionText(element, action) {
+  const title = document.createElement("strong");
+  title.textContent = action.label;
+  const description = document.createElement("span");
+  description.textContent = action.description;
+  element.append(title, description);
 }
 
-function reset() {
-  fillAnswers({});
-  current = null; history.length = 0;
-  $("undo").disabled = true;
-  $("result").replaceChildren();
-  say("اتمسحت كل الإجابات.");
+function showWelcome() {
+  const article = document.createElement("article");
+  article.className = "message assistant-message";
+  const avatar = document.createElement("span");
+  avatar.className = "message-avatar";
+  avatar.setAttribute("aria-hidden", "true");
+  avatar.textContent = "م";
+  const body = document.createElement("div");
+  body.className = "message-body";
+  const name = document.createElement("p");
+  name.className = "message-name";
+  name.textContent = "مساري";
+  const text = document.createElement("p");
+  text.className = "message-text";
+  text.textContent =
+    "أهلًا! اسألني عن البكالوريا أو كمّل كلامك من غير ما تعيد كل التفاصيل. لو المعلومة مش واضحة في مصادرنا هقولك بصراحة.";
+  body.append(name, text);
+  article.append(avatar, body);
+  $("transcript").append(article);
 }
 
-async function send() {
-  const out = $("reply");
-  const auth = btoa(unescape(encodeURIComponent($("user").value + ":" + $("pass").value)));
-  out.textContent = "جاري الإرسال...";
+function showStatus(text) {
+  $("status-message").textContent = text;
+}
+
+function requireCredentials() {
+  const username = $("username").value.trim();
+  const password = $("password").value;
+  if (!username || !password) {
+    document.querySelector(".auth-panel").open = true;
+    $("username").focus();
+    showStatus("اكتب بيانات الدخول الأول عشان نقدر نكمل المحادثة.");
+    return null;
+  }
+  if (!/^[\x00-\x7f]+$/.test(username + password)) {
+    document.querySelector(".auth-panel").open = true;
+    $("password").focus();
+    showStatus("استخدم بيانات الدخول اللي اتعملت للمشروع؛ بيانات الدخول هنا لازم تكون ASCII.");
+    return null;
+  }
+  return `Basic ${btoa(`${username}:${password}`)}`;
+}
+
+async function sendMessage(message) {
+  const text = message.trim();
+  if (!text || $("send-button").disabled) return;
+  const authorization = requireCredentials();
+  if (!authorization) return;
+
+  const history = conversation.slice(-MAX_HISTORY_MESSAGES).map((turn) => ({
+    role: turn.role,
+    text: turn.text.slice(0, MAX_HISTORY_TEXT),
+  }));
+  appendMessage("user", text);
+  $("message-input").value = "";
+  $("send-button").disabled = true;
+  showStatus("مساري بيراجع سؤالك والسياق…");
+
   try {
-    const res = await fetch("/chat", {
+    const response = await fetch("/chat", {
       method: "POST",
-      headers: {"Content-Type": "application/json", Authorization: "Basic " + auth},
-      body: JSON.stringify({message: $("msg").value}),
+      headers: {
+        "Content-Type": "application/json",
+        "Authorization": authorization,
+      },
+      body: JSON.stringify({message: text, history}),
+      cache: "no-store",
     });
-    const body = await res.json().catch(() => ({}));
-    if (res.ok) out.textContent = body.reply ?? JSON.stringify(body);
-    else if (res.status === 401) out.textContent = "اسم المستخدم أو كلمة السر غلط.";
-    else if (res.status === 429) out.textContent = "طلبات كتير، استنى شوية وحاول تاني.";
-    else out.textContent = typeof body.detail === "string" ? body.detail : "حصل خطأ (" + res.status + ").";
-  } catch (e) {
-    out.textContent = "مقدرتش أوصل للسيرفر.";
+    const result = await response.json().catch(() => ({}));
+    if (response.ok) {
+      appendMessage("assistant", result.reply || "ماوصلنيش رد واضح. جرّب تسأل بطريقة تانية.", {
+        actions: Array.isArray(result.actions) ? result.actions : [],
+      });
+      showStatus("");
+    } else if (response.status === 401) {
+      appendMessage("assistant", "بيانات الدخول مش صحيحة. راجع اسم المستخدم وكلمة السر.", {
+        isError: true,
+        remember: false,
+      });
+      document.querySelector(".auth-panel").open = true;
+      $("password").focus();
+      showStatus("");
+    } else if (response.status === 429) {
+      appendMessage("assistant", "وصلت لحدّ الطلبات المؤقت. استنى شوية وجرب تاني.", {
+        isError: true,
+        remember: false,
+      });
+      showStatus("");
+    } else {
+      const detail = typeof result.detail === "string"
+        ? result.detail
+        : "حصلت مشكلة في الخدمة. حاول تاني بعد شوية.";
+      appendMessage("assistant", detail, {isError: true, remember: false});
+      showStatus("");
+    }
+  } catch {
+    appendMessage("assistant", "مش قادر أوصل للسيرفر دلوقتي. اتأكد إن الاتصال شغال وحاول تاني.", {
+      isError: true,
+      remember: false,
+    });
+    showStatus("");
+  } finally {
+    $("send-button").disabled = false;
+    $("message-input").focus();
   }
 }
 
-async function init() {
-  const data = await (await fetch("/riasec/items")).json();
-  items = data.items; scale = data.scale; types = data.types;
-  pathways = data.source.pathways;
-  pathwayRules = data.pathway_rules;
-  for (const name of pathways.names) {
-    const o = document.createElement("option");
-    o.value = name; o.textContent = name;
-    $("pathway").append(o);
-  }
-  $("pathway").onchange = () => renderCompare(current && current.result);
-  $("source-note").textContent = `المصدر: ${data.source.title} (${data.source.license}). ${data.source.translation_note} ${data.source.scope_note} أسماء المسارات: ${pathways.source_note}`;
-  const form = $("quiz");
-  items.forEach((it, i) => {
-    const fs = document.createElement("fieldset");
-    const lg = document.createElement("legend");
-    lg.textContent = `${i + 1}. تحب إنك ${it.ar}`; lg.title = it.en;
-    fs.append(lg);
-    for (const [v, label] of Object.entries(scale)) {
-      const l = document.createElement("label"); l.className = "choice";
-      const r = document.createElement("input");
-      r.type = "radio"; r.name = it.id; r.value = v; 
-      l.append(r, " " + label);
-      fs.append(l);
+async function loadSources() {
+  try {
+    const response = await fetch("/sources");
+    if (!response.ok) return;
+    const data = await response.json();
+    for (const passage of data.passages) {
+      const item = document.createElement("li");
+      const title = document.createElement("strong");
+      title.textContent = `${passage.title} — ${passage.source_title}`;
+      const status = document.createElement("span");
+      status.textContent = passage.status === "verified"
+        ? " · متحقق منه"
+        : " · تقرير أو نسخة مراجعة، وليس نص القرار الأصلي";
+      item.append(title, status);
+      if (passage.url.startsWith("https://")) {
+        const link = document.createElement("a");
+        link.href = passage.url;
+        link.target = "_blank";
+        link.rel = "noopener noreferrer";
+        link.textContent = "فتح المصدر";
+        item.append(document.createTextNode(" · "), link);
+      }
+      $("sources-list").append(item);
     }
-    form.append(fs);
-  });
-  const src = await (await fetch("/sources")).json();
-  const ul = $("sources");
-  for (const p of src.passages) {
-    const li = document.createElement("li");
-    const status = p.status === "verified" ? "متحقق منه" : "تقرير مراجَع، مش نص القرار الأصلي";
-    li.textContent = `[${p.id}] ${p.title} - ${p.source_title} - الحالة: ${status} - آخر مراجعة: ${p.checked_on} - ${p.url}`;
-    ul.append(li);
+  } catch {
+    $("sources-list").textContent = "تعذر تحميل قائمة المصادر.";
   }
-  $("score").onclick = scoreNow; $("undo").onclick = undo;
-  $("reset").onclick = reset; $("send").onclick = send;
 }
-init();
+
+$("chat-form").addEventListener("submit", (event) => {
+  event.preventDefault();
+  void sendMessage($("message-input").value);
+});
+
+$("message-input").addEventListener("keydown", (event) => {
+  if (event.key === "Enter" && !event.shiftKey) {
+    event.preventDefault();
+    $("chat-form").requestSubmit();
+  }
+});
+
+document.querySelectorAll(".prompt-chip").forEach((button) => {
+  button.addEventListener("click", () => {
+    $("message-input").value = button.dataset.prompt || "";
+    $("message-input").focus();
+  });
+});
+
+$("clear-chat").addEventListener("click", () => {
+  conversation.length = 0;
+  $("transcript").replaceChildren();
+  showWelcome();
+  $("message-input").value = "";
+  showStatus("اتمسحت المحادثة من الصفحة.");
+  $("message-input").focus();
+});
+
+loadSources();

@@ -16,6 +16,7 @@ from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from pathlib import Path
 
+from guidance import deterministic_reply, pathway_choice_response
 from knowledge import KnowledgeBase
 from security import ChatSecurity
 from pathway_fit import RULES as PATHWAY_RULES, suggest
@@ -30,11 +31,17 @@ AI_UNAVAILABLE_MESSAGE = (
 
 
 class ChatGenerator(Protocol):
-    async def generate(self, message: str) -> str: ...
+    async def generate(self, message: str, history: list[dict[str, str]]) -> str: ...
+
+
+class ChatTurn(BaseModel):
+    role: Literal["user", "assistant"]
+    text: str = Field(min_length=1, max_length=1_200)
 
 
 class ChatRequest(BaseModel):
     message: str = Field(min_length=1, max_length=MAX_MESSAGE_LENGTH)
+    history: list[ChatTurn] = Field(default_factory=list, max_length=10)
 
     @field_validator("message")
     @classmethod
@@ -111,12 +118,18 @@ def create_app(
             503: {"description": AI_UNAVAILABLE_MESSAGE},
         },
     )
-    async def chat(request: ChatRequest) -> dict[str, str]:
-        # The default entrypoint has no generator; the opt-in entrypoint supplies it.
+    async def chat(request: ChatRequest) -> dict:
+        history = [turn.model_dump() for turn in request.history]
+        choice_response = pathway_choice_response(request.message, history)
+        if choice_response is not None:
+            return choice_response
+        local_reply = deterministic_reply(request.message, knowledge)
+        if local_reply is not None:
+            return {"reply": local_reply}
         if generator is None:
             raise HTTPException(status_code=503, detail=AI_UNAVAILABLE_MESSAGE)
         try:
-            return {"reply": await generator.generate(request.message)}
+            return {"reply": await generator.generate(request.message, history)}
         except Exception:
             # Never expose client errors, submitted text, or credentials.
             raise HTTPException(
@@ -153,6 +166,10 @@ def create_app(
     @app.get("/", include_in_schema=False)
     async def home():
         return FileResponse(STATIC_DIR / "index.html")
+
+    @app.get("/questions", include_in_schema=False)
+    async def questions():
+        return FileResponse(STATIC_DIR / "questions.html")
 
     app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
 

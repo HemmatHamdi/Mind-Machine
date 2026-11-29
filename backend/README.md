@@ -11,15 +11,21 @@ Do not use real student data.
 
 ## Grounding and source status
 
-The flow is `/chat` → authentication/rate limit → either a local, deterministic
-counselor-question helper (no model call), or Arabic keyword/BM25 search
+The flow is `/chat` → authentication/rate limit → local pathway-choice actions
+or deterministic guidance (no model call), or Arabic keyword/BM25 search
 → reviewed passages → Gemini → citation-ID check → reply with source links/dates.
-No vector database, embeddings, new account, network scraper or paid fallback is
-needed. The public request/response shape remains `message` → `reply`.
+The request requires `message` and accepts up to 10 recent user/assistant messages
+as temporary context. The browser holds this context in memory only; refresh
+clears it and the server does not maintain conversation records. Pathway-choice
+requests return the school-counselor and interest-exploration actions instead of
+choosing a path. No vector database, embeddings, new account, network scraper or
+paid fallback is needed. The response is `reply` with optional `actions`.
 
-The same FastAPI app also serves the current interface from `../frontend/current/`
-at `/`, exposes its assets under `/static/`, and provides `/sources`,
-`/riasec/items`, and `/riasec/score`. These local routes do not call Gemini.
+The same FastAPI app also serves the current chat from `../frontend/current/` at
+`/`, the separate 18-question interest page at `/questions`, and assets under
+`/static/`. It provides `/sources`, `/riasec/items`, and `/riasec/score`; these
+local routes do not call Gemini. The question page shows an interest profile
+only, not the unvalidated pathway mapping returned by the scoring API.
 The two older interfaces under `../frontend/legacy_*` are preserved for reference
 and are not served by the backend.
 
@@ -155,19 +161,22 @@ The adapter makes at most one model request, without retry or paid fallback.
 No request is made at startup or when no evidence is found. Questions outside the
 reviewed passages (for example, specific university program cutoffs) should
 return the handover rather than model-memory answers.
-Requests for short questions to ask a school counselor use a separate deterministic
+Requests for short questions to ask a school counselor use a deterministic
 template, cite the reviewed FAQ about counselor guidance, and do not call Gemini.
 The helper does not choose a path or claim that an interest fits a particular path.
-The introduction and computer-science clarification replies are also local
-templates; they do not spend inference quota.
+The introduction, computer-science clarification, and pathway-choice handover
+also work with model generation disabled and do not spend inference quota.
 
 ## Test the API
 
-Open `http://localhost:8000/` for the minimal Arabic browser interface. Enter an
-HTTP Basic username/password created with `create_chat_user.py`, type a question
-and press **إرسال السؤال**. The page sends one `POST /chat` only on button press;
-it does not save chat history or automatically retry. Its password is not saved
-by the app. With model execution disabled, the backend returns `503`.
+Open `http://localhost:8000/` for the Arabic chat and
+`http://localhost:8000/questions` for the separate question cards. Enter an HTTP
+Basic username/password created with `create_chat_user.py`, type a question and
+press **إرسال**. The chat sends one `POST /chat` only on button press and includes
+at most 10 recent messages. It does not save history or automatically retry. Refresh
+clears the visible conversation. The password is not saved by the app.
+Deterministic guidance and pathway-choice options work with model execution
+disabled; factual model-backed chat returns `503`.
 
 ```powershell
 curl.exe -sS -u demo `
@@ -179,12 +188,13 @@ curl.exe -sS -u demo `
 In macOS/Linux, use `curl` and replace PowerShell backticks with `\` line
 continuations.
 
-With the execution flag off, the endpoint returns `503`. With it on, a valid
-authenticated request returns `{"reply":"..."}`. A matched FAQ can produce a model
-answer with source IDs, the report attribution, its link and review date. An
-unsupported question returns the fixed source-unavailable message without a model
-request. The curl above is a **live inference** if execution is enabled; do not
-run it until separately approved.
+With the execution flag off, deterministic requests can still return local
+guidance; a factual model-backed request returns `503`. With it on, a valid
+authenticated request returns `{"reply":"..."}`. A matched FAQ can produce a
+model answer with source IDs, the report attribution, its link and review date.
+An unsupported question returns the fixed source-unavailable message without a
+model request. The curl above is a **live inference** if execution is enabled;
+do not run it until separately approved.
 
 One separately approved live request at commit `6afd480` returned HTTP 200 through
 the local FastAPI TestClient and from Gemini. The question was
