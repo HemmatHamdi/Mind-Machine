@@ -36,7 +36,7 @@ python create_chat_user.py --username demo
 uvicorn approved_main:app --host 127.0.0.1 --port 8000 --workers 1
 ```
 
-Then open `http://127.0.0.1:8000/docs` and try `POST /chat`.
+Then open http://127.0.0.1:8000/ for the RIASEC interest page (no API key needed), or /docs to try POST /chat.
 
 **API key**
 
