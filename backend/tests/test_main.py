@@ -37,17 +37,15 @@ def authenticated_client():
     return client
 
 
-def test_chat_page_is_served_locally_without_external_assets():
-    response = TestClient(create_app()).get("/")
-    assert response.status_code == 200
-    assert response.headers["content-type"].startswith("text/html")
-    assert "مَساري" in response.text
-    assert 'fetch("/chat"' in response.text
-    assert "type=\"password\"" in response.text
-    assert "اكتب بيانات الدخول بلوحة مفاتيح إنجليزية" in response.text
-    assert "بيانات الدخول لازم تكون بحروف إنجليزية" in response.text
-    assert response.text.index("/.test(`${username}:${password}`)") < response.text.index("btoa(")
-    assert "gemini" not in response.text.lower()
+def test_current_frontend_is_served_from_the_separate_frontend_folder():
+    client = TestClient(create_app())
+
+    page = client.get("/")
+    assert page.status_code == 200
+    assert "مساري" in page.text
+    assert 'href="/static/style.css"' in page.text
+    assert client.get("/static/app.js").status_code == 200
+    assert client.get("/static/style.css").status_code == 200
 
 
 @pytest.mark.parametrize("message", ["Hello", "  Hello  ", "اشرح معنى API", "x" * 4000])

@@ -1,0 +1,30 @@
+:root{--ink:#14213d;--accent:#3a5bd9;--soft:#eef2ff;--warn:#fff4d6}
+*{box-sizing:border-box}
+body{font-family:"Segoe UI",Tahoma,system-ui,sans-serif;margin:0;line-height:1.75;color:#111;background:#f5f7fb}
+header{background:linear-gradient(135deg,var(--ink),var(--accent));color:#fff;padding:1.5rem 1rem 1rem}
+header h1{margin:0 auto .5rem;max-width:46rem;font-size:2rem}
+.notice{max-width:46rem;margin:0 auto;background:var(--warn);color:#4a3b00;border-radius:10px;padding:.7rem 1rem;font-size:.95rem}
+main{max-width:46rem;margin:0 auto;padding:1rem}
+section{background:#fff;border-radius:14px;padding:1rem 1.2rem;margin:1rem 0;box-shadow:0 1px 6px rgba(20,33,61,.1)}
+h2{margin-top:0;color:var(--ink)}
+fieldset{border:0;background:var(--soft);margin:.6rem 0;padding:.6rem .9rem;border-radius:10px}
+legend{font-weight:600;padding:0 .3rem;float:none;width:100%;margin-bottom:.2rem}
+.choice{display:inline-flex;align-items:center;gap:.25rem;margin:.15rem .2rem;padding:.25rem .7rem;border:2px solid #c9d2f5;border-radius:999px;background:#fff;cursor:pointer;font-size:.92rem}
+.choice:has(input:checked){background:var(--accent);border-color:var(--accent);color:#fff}
+.choice:has(input:focus-visible){outline:3px solid #d04000;outline-offset:2px}
+.choice input{accent-color:#fff}
+.buttons{position:sticky;bottom:0;background:#fff;padding:.5rem 0;border-top:1px solid #e3e7f5}
+button{font-size:1rem;padding:.55rem 1.2rem;margin:.2rem;border:2px solid var(--accent);background:#fff;color:var(--accent);border-radius:999px;cursor:pointer;font-weight:600}
+button#score,button#send{background:var(--accent);color:#fff}
+button:disabled{opacity:.45;cursor:not-allowed}
+:focus-visible{outline:3px solid #d04000;outline-offset:2px}
+#status{font-weight:600;color:var(--ink);min-height:1.5rem}
+.bar{background:#e3e7f5;border-radius:999px;height:.9rem;margin:.1rem 0 .6rem;overflow:hidden}
+.bar span{display:block;height:100%;background:linear-gradient(90deg,var(--accent),#6fa8ff);border-radius:999px;transition:width .4s}
+textarea,input[type=text],input[type=password],input:not([type]){width:100%;font-size:1rem;padding:.5rem;border:2px solid #c9d2f5;border-radius:8px}
+.choice input{width:auto}
+.row{display:flex;gap:1rem;flex-wrap:wrap}.row label{flex:1;min-width:10rem}
+pre{white-space:pre-wrap;background:var(--soft);padding:.8rem;border-radius:10px;font-family:inherit}
+.hint{color:#445;font-size:.9rem}
+#sources{padding-inline-start:1.2rem;font-size:.9rem;word-break:break-word}
+@media (prefers-reduced-motion:reduce){.bar span{transition:none}}

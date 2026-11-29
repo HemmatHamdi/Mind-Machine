@@ -1,0 +1,222 @@
+{
+  "source_title": "Majors by Holland Code (college majors classified by Holland themes), SRJC Petaluma career services page",
+  "source_url": "https://petaluma.santarosa.edu/majors-holland-code",
+  "cross_check": {
+    "title": "My Interest Code / RIASEC handout, Texas Tech University advising",
+    "url": "https://www.depts.ttu.edu/advising/eXplore/documents/RIASEC.pdf",
+    "note": "Used only to confirm the general direction (e.g. medicine under Investigative). No numbers taken from it."
+  },
+  "checked_on": "2026-11-29",
+  "method": "For each pathway we list US college majors from the source table that clearly belong to it, with the Holland code the source gives each major. For each major we compute the overlap between the student's top-3 interest letters and the major's code letters (shared letters divided by all distinct letters in both, so longer codes get no advantage). A pathway's score is the average over its majors. The highest score is shown; if the top two are within 0.03, both are shown as close. This counting rule is ours (simple and transparent), not from the source.",
+  "close_margin": 0.03,
+  "not_mapped": "Majors in the source table that do not clearly belong to one of the 4 pathways (e.g. Psychology, Education, Law, Architecture, Mathematics, Physics) are left out on purpose.",
+  "limits": [
+    "The source is a US college-counseling table. It does not name its own original data source.",
+    "US majors are matched to Egyptian pathways by our own grouping, which no Egyptian authority has checked.",
+    "Our 18-item questionnaire is short (3 items per type).",
+    "This is a general-theory suggestion, not a validated Egypt-specific rule."
+  ],
+  "pathways": {
+    "مسار الطب وعلوم الحياة": [
+      {
+        "major": "Medicine, Pre-Med",
+        "code": "ISR"
+      },
+      {
+        "major": "Dentistry, Pre-Dent",
+        "code": "IRS"
+      },
+      {
+        "major": "Pharmacy",
+        "code": "IER"
+      },
+      {
+        "major": "Microbiology",
+        "code": "IR"
+      },
+      {
+        "major": "Biochemistry",
+        "code": "IR"
+      },
+      {
+        "major": "Botany",
+        "code": "IR"
+      },
+      {
+        "major": "Zoology",
+        "code": "R"
+      },
+      {
+        "major": "Veterinary Med, Pre-Vet",
+        "code": "R"
+      },
+      {
+        "major": "Nursing",
+        "code": "SIE"
+      },
+      {
+        "major": "Physical Therapy",
+        "code": "SRI"
+      },
+      {
+        "major": "Occupational Therapy",
+        "code": "SRE"
+      },
+      {
+        "major": "Dental Hygiene",
+        "code": "RS"
+      },
+      {
+        "major": "Radiologic Technology",
+        "code": "RIS"
+      }
+    ],
+    "مسار الهندسة وعلوم الحاسب": [
+      {
+        "major": "Civil Engineering",
+        "code": "RI"
+      },
+      {
+        "major": "Mechanical Engineering",
+        "code": "RI"
+      },
+      {
+        "major": "Electrical Engineering",
+        "code": "RI"
+      },
+      {
+        "major": "Aerospace Engineering",
+        "code": "RI"
+      },
+      {
+        "major": "Petroleum Engineering",
+        "code": "RI"
+      },
+      {
+        "major": "Chemical Engineering",
+        "code": "IR"
+      },
+      {
+        "major": "Industrial Engineering",
+        "code": "R"
+      },
+      {
+        "major": "Environmental Engineering",
+        "code": "R"
+      },
+      {
+        "major": "Computer Engineering",
+        "code": "RC"
+      },
+      {
+        "major": "Computer Science",
+        "code": "RIC"
+      }
+    ],
+    "مسار الأعمال": [
+      {
+        "major": "Accounting",
+        "code": "C"
+      },
+      {
+        "major": "Business",
+        "code": "CREI"
+      },
+      {
+        "major": "Economics",
+        "code": "CIS"
+      },
+      {
+        "major": "Finance",
+        "code": "CEI"
+      },
+      {
+        "major": "Management",
+        "code": "CES"
+      },
+      {
+        "major": "Marketing",
+        "code": "ESC"
+      },
+      {
+        "major": "International Business",
+        "code": "ES"
+      },
+      {
+        "major": "Human Resource Mgmt",
+        "code": "ES"
+      },
+      {
+        "major": "Entrepreneurship & Venture Mgmt",
+        "code": "ES"
+      },
+      {
+        "major": "Supply Chain Mgmt",
+        "code": "ER"
+      },
+      {
+        "major": "Real Estate",
+        "code": "ESC"
+      }
+    ],
+    "مسار الآداب والفنون": [
+      {
+        "major": "Art",
+        "code": "AIS"
+      },
+      {
+        "major": "Art History",
+        "code": "AIS"
+      },
+      {
+        "major": "Music",
+        "code": "AIS"
+      },
+      {
+        "major": "Drama",
+        "code": "AES"
+      },
+      {
+        "major": "Dance",
+        "code": "ARS"
+      },
+      {
+        "major": "English",
+        "code": "AI"
+      },
+      {
+        "major": "Foreign Languages",
+        "code": "AIS"
+      },
+      {
+        "major": "Linguistics",
+        "code": "AIS"
+      },
+      {
+        "major": "Philosophy",
+        "code": "AIS"
+      },
+      {
+        "major": "Classics",
+        "code": "AI"
+      },
+      {
+        "major": "Letters",
+        "code": "AI"
+      },
+      {
+        "major": "Journalism-writing and news",
+        "code": "AISE"
+      },
+      {
+        "major": "History",
+        "code": "SEI"
+      }
+    ]
+  },
+  "limits_ar": [
+    "الجدول من مرشد جامعي أمريكي ومش مذكور فيه مصدر بياناته الأصلي.",
+    "ربطنا التخصصات الأمريكية بالمسارات المصرية بتجميع من عندنا ومفيش جهة مصرية راجعته.",
+    "الاستبيان قصير (3 أسئلة لكل نوع)."
+  ]
+}

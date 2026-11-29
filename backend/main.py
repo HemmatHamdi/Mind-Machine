@@ -2,16 +2,24 @@
 
 import time
 from collections.abc import Callable
-from pathlib import Path
 from typing import Protocol
 
 from dotenv import load_dotenv
 from fastapi import Depends, FastAPI, HTTPException
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.responses import JSONResponse
+from typing import Literal
+
 from pydantic import BaseModel, Field, field_validator
 
+from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
+from pathlib import Path
+
+from knowledge import KnowledgeBase
 from security import ChatSecurity
+from pathway_fit import RULES as PATHWAY_RULES, suggest
+from riasec import ITEMS, SCALE, SOURCE, TYPES, score
 
 load_dotenv()
 
@@ -34,6 +42,13 @@ class ChatRequest(BaseModel):
         if not value.strip():
             raise ValueError("message must not be empty")
         return value.strip()
+
+
+STATIC_DIR = Path(__file__).resolve().parents[1] / "frontend" / "current"
+
+
+class ScoreRequest(BaseModel):
+    answers: dict[str, int] = Field(default_factory=dict, max_length=len(ITEMS))
 
 
 def create_app(
@@ -85,10 +100,6 @@ def create_app(
             },
         )
 
-    @app.get("/", include_in_schema=False)
-    async def chat_page():
-        return FileResponse(Path(__file__).with_name("index.html"))
-
     # Preserve route-level defense in depth and HTTP Basic documentation.
     # Request state prevents a second password check or quota reservation.
     @app.post(
@@ -113,6 +124,37 @@ def create_app(
                 detail="AI generation is temporarily unavailable. "
                        "Please check the model configuration and API quota.",
             ) from None
+
+    knowledge = KnowledgeBase.load()
+
+    @app.get("/riasec/items")
+    async def riasec_items() -> dict:
+        return {"items": ITEMS, "scale": SCALE, "types": TYPES, "source": SOURCE,
+                "pathway_rules": PATHWAY_RULES}
+
+    @app.post("/riasec/score")
+    async def riasec_score(request: ScoreRequest) -> dict:
+        """Documented rules, no model. Same answers always give the same result."""
+        try:
+            result = score(request.answers)
+            result["holland_suggestion"] = suggest(result["ranking"])
+            return result
+        except ValueError as error:
+            raise HTTPException(status_code=422, detail=str(error)) from error
+
+    @app.get("/sources")
+    async def sources() -> dict:
+        return {"passages": [
+            {"id": p["id"], "title": p["title"], "source_title": p["source"]["title"],
+             "url": p["source"]["url"], "status": p["source"]["status"],
+             "checked_on": p["checked_on"], "notice": p["source"].get("notice", "")}
+            for p in knowledge.passages]}
+
+    @app.get("/", include_in_schema=False)
+    async def home():
+        return FileResponse(STATIC_DIR / "index.html")
+
+    app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
 
     return app
 

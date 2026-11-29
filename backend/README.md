@@ -17,6 +17,12 @@ counselor-question helper (no model call), or Arabic keyword/BM25 search
 No vector database, embeddings, new account, network scraper or paid fallback is
 needed. The public request/response shape remains `message` → `reply`.
 
+The same FastAPI app also serves the current interface from `../frontend/current/`
+at `/`, exposes its assets under `/static/`, and provides `/sources`,
+`/riasec/items`, and `/riasec/score`. These local routes do not call Gemini.
+The two older interfaces under `../frontend/legacy_*` are preserved for reference
+and are not served by the backend.
+
 `data/knowledge.json` records source provenance and review dates:
 
 - [Maspero FAQ report](https://www.maspero.eg/egypt/2026/11/12/1005044/التعليم-تستعرض-الأسئلة-الشائعة-وإجاباتها-حول-نظام-شهادة-البكالوريا-المصرية):
@@ -95,8 +101,27 @@ prompt injection still need evaluation before using this with students.
 ```bash
 cd backend
 python -m venv .venv
-. .venv/bin/activate
-pip install -r requirements.txt
+```
+
+On Windows PowerShell:
+
+```powershell
+.\.venv\Scripts\Activate.ps1
+python -m pip install -r requirements.txt
+if (!(Test-Path .env)) { Copy-Item .env.example .env }
+```
+
+On macOS/Linux:
+
+```bash
+source .venv/bin/activate
+python -m pip install -r requirements.txt
+test -f .env || cp .env.example .env
+```
+
+Then create a demo account:
+
+```bash
 python create_chat_user.py --username demo
 ```
 
@@ -123,16 +148,18 @@ The default `main:app` remains disabled. After separate approval for a live mode
 request, enable `GEMINI_EXECUTION_APPROVED=true` and run one process:
 
 ```bash
-uvicorn approved_main:app --host 0.0.0.0 --port 8000
+uvicorn approved_main:app --host 127.0.0.1 --port 8000 --workers 1
 ```
 
 The adapter makes at most one model request, without retry or paid fallback.
 No request is made at startup or when no evidence is found. Questions outside the
-reviewed passages (for example, university program cutoffs or retake fees) should
+reviewed passages (for example, specific university program cutoffs) should
 return the handover rather than model-memory answers.
 Requests for short questions to ask a school counselor use a separate deterministic
 template, cite the reviewed FAQ about counselor guidance, and do not call Gemini.
 The helper does not choose a path or claim that an interest fits a particular path.
+The introduction and computer-science clarification replies are also local
+templates; they do not spend inference quota.
 
 ## Test the API
 
@@ -142,12 +169,15 @@ and press **إرسال السؤال**. The page sends one `POST /chat` only on b
 it does not save chat history or automatically retry. Its password is not saved
 by the app. With model execution disabled, the backend returns `503`.
 
-```bash
-curl -s -u demo:YOUR_PASSWORD \
-  -H 'Content-Type: application/json' \
-  -d '{"message":"متى لقاءات المرشد التعليمي في أولى ثانوي؟"}' \
+```powershell
+curl.exe -sS -u demo `
+  -H "Content-Type: application/json" `
+  -d '{"message":"متى لقاءات المرشد التعليمي في أولى ثانوي؟"}' `
   http://localhost:8000/chat
 ```
+
+In macOS/Linux, use `curl` and replace PowerShell backticks with `\` line
+continuations.
 
 With the execution flag off, the endpoint returns `503`. With it on, a valid
 authenticated request returns `{"reply":"..."}`. A matched FAQ can produce a model
@@ -165,6 +195,18 @@ with no retry or fallback. This is local integration evidence, not a deployed
 backend test or a full answer-quality evaluation. No further inference is approved.
 
 ## Offline tests
+
+```bash
+source .venv/bin/activate
+```
+
+On Windows PowerShell:
+
+```powershell
+.\.venv\Scripts\Activate.ps1
+```
+
+Then install the test dependencies and run the suite:
 
 ```bash
 pip install -r requirements-dev.txt

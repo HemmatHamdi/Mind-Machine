@@ -5,6 +5,7 @@ import json
 import threading
 from collections.abc import Callable
 
+from guidance import clarify_computing_scope, introduction_reply
 from knowledge import KnowledgeBase, NO_EVIDENCE_REPLY, cited_reply, tokens
 
 MODEL_ID = "gemini-3.5-flash-lite"
@@ -22,6 +23,8 @@ evidence does not answer the entire question, say you cannot verify it and refer
 to a Ministry source or school counselor. Never invent a regulation, pathway,
 exam rule, date, admission condition or citation. Do not choose a pathway for the
 student, predict ability or success, or request personal data.
+For mixed requests, answer only the educational part. Do not recommend products
+or prices; identify unrelated requests as outside Masari's scope.
 Respect each passage's source_note: a Ministry-attributed media report is not the
 original decree. Preserve exceptions and do not infer deadlines, admissions or
 all-pathway rules from a narrowly scoped FAQ.
@@ -134,6 +137,12 @@ class GeminiAdapter:
     async def generate(self, message: str) -> str:
         if not isinstance(message, str) or not message.strip() or len(message) > 4_000:
             raise GeminiUnavailable()
+        intro_reply = introduction_reply(message)
+        if intro_reply is not None:
+            return intro_reply
+        clarification = clarify_computing_scope(message)
+        if clarification is not None:
+            return clarification
         guidance_reply = counselor_question_reply(message, self._knowledge)
         if guidance_reply is not None:
             return guidance_reply
