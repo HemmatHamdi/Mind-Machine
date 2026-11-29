@@ -13,7 +13,6 @@ from gemini_adapter import (
     GeminiAdapter, GeminiUnavailable, MAX_OUTPUT_TOKENS, MODEL_ID,
     SYSTEM_INSTRUCTION,
 )
-from security import hash_password
 from knowledge import KnowledgeBase
 
 
@@ -46,7 +45,7 @@ class FakeInteractions:
         return SimpleNamespace(output_text=self.output)
 
 
-def test_adapter_calls_selected_model_once_without_storing_history(demo_knowledge):
+def test_adapter_calls_selected_model_once_without_server_stored_history(demo_knowledge):
     interactions = FakeInteractions("  رد تجريبي [TEST1]  ")
     factories = []
 
@@ -65,6 +64,7 @@ def test_adapter_calls_selected_model_once_without_storing_history(demo_knowledg
         "model": "gemini-3.5-flash-lite",
         "input": json.dumps({
             "question": "المسار التجريبي",
+            "conversation": [],
             "evidence": [{
                 "id": "TEST1", "title": "المسار التجريبي",
                 "text": demo_knowledge.passages[0]["text"],
@@ -77,6 +77,44 @@ def test_adapter_calls_selected_model_once_without_storing_history(demo_knowledg
     }]
     assert MODEL_ID == "gemini-3.5-flash-lite"
     assert "synthetic-gemini-key" not in repr(interactions.calls)
+
+
+def test_adapter_sends_only_the_recent_conversation_context(demo_knowledge):
+    interactions = FakeInteractions("رد تجريبي [TEST1]")
+    adapter = GeminiAdapter(
+        api_key="synthetic-key",
+        client_factory=lambda api_key: SimpleNamespace(interactions=interactions),
+        knowledge=demo_knowledge,
+    )
+    history = [
+        {"role": "user", "text": f"turn {index}"}
+        for index in range(12)
+    ]
+
+    asyncio.run(adapter.generate("المسار التجريبي", history=history))
+
+    payload = json.loads(interactions.calls[0]["input"])
+    assert payload["conversation"] == history[-10:]
+
+
+def test_short_follow_up_uses_the_last_user_question_for_local_retrieval(demo_knowledge):
+    interactions = FakeInteractions("تكملة تجريبية [TEST1]")
+    adapter = GeminiAdapter(
+        api_key="synthetic-key",
+        client_factory=lambda api_key: SimpleNamespace(interactions=interactions),
+        knowledge=demo_knowledge,
+    )
+
+    result = asyncio.run(adapter.generate(
+        "وده؟",
+        history=[
+            {"role": "user", "text": "اشرح المسار التجريبي"},
+            {"role": "assistant", "text": "اتكلمنا عن المسار التجريبي."},
+        ],
+    ))
+
+    assert result.startswith("تكملة تجريبية")
+    assert len(interactions.calls) == 1
 
 
 def test_provider_error_is_generic_and_not_retried(demo_knowledge):
@@ -161,18 +199,12 @@ def test_opt_in_entrypoint_calls_fake_model_only_after_chat_request(
 
     monkeypatch.setenv("GEMINI_EXECUTION_APPROVED", "true")
     monkeypatch.setenv("GEMINI_API_KEY", "synthetic-key")
-    monkeypatch.setenv("CHAT_AUTH_USERS", __import__("json").dumps({
-        "demo": hash_password("synthetic-password-123"),
-    }))
-    monkeypatch.setenv("CHAT_RATE_LIMIT_REQUESTS", "10")
-    monkeypatch.setenv("CHAT_RATE_LIMIT_WINDOW_SECONDS", "60")
 
     app = approved_main.build_app(client_factory=factory, knowledge=demo_knowledge)
     assert factories == [] and interactions.calls == []
     with TestClient(app) as client:
         response = client.post(
             "/chat", json={"message": "المسار التجريبي"},
-            auth=("demo", "synthetic-password-123"),
         )
     assert response.status_code == 200
     assert response.json()["reply"].startswith("رد من النموذج الوهمي [TEST1]")

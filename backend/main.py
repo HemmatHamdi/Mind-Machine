@@ -1,11 +1,9 @@
-"""Authenticated chat API; generation is disabled unless explicitly injected."""
+"""Chat API; generation is disabled unless explicitly injected."""
 
-import time
-from collections.abc import Callable
 from typing import Protocol
 
 from dotenv import load_dotenv
-from fastapi import Depends, FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from typing import Literal
@@ -16,8 +14,8 @@ from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from pathlib import Path
 
+from guidance import deterministic_reply, pathway_choice_response
 from knowledge import KnowledgeBase
-from security import ChatSecurity
 from pathway_fit import RULES as PATHWAY_RULES, suggest
 from riasec import ITEMS, SCALE, SOURCE, TYPES, score
 
@@ -30,11 +28,17 @@ AI_UNAVAILABLE_MESSAGE = (
 
 
 class ChatGenerator(Protocol):
-    async def generate(self, message: str) -> str: ...
+    async def generate(self, message: str, history: list[dict[str, str]]) -> str: ...
+
+
+class ChatTurn(BaseModel):
+    role: Literal["user", "assistant"]
+    text: str = Field(min_length=1, max_length=1_200)
 
 
 class ChatRequest(BaseModel):
     message: str = Field(min_length=1, max_length=MAX_MESSAGE_LENGTH)
+    history: list[ChatTurn] = Field(default_factory=list, max_length=10)
 
     @field_validator("message")
     @classmethod
@@ -44,7 +48,7 @@ class ChatRequest(BaseModel):
         return value.strip()
 
 
-STATIC_DIR = Path(__file__).with_name("static")
+STATIC_DIR = Path(__file__).resolve().parents[1] / "frontend" / "current"
 
 
 class ScoreRequest(BaseModel):
@@ -52,40 +56,27 @@ class ScoreRequest(BaseModel):
 
 
 def create_app(
-    *, clock: Callable[[], float] = time.monotonic,
-    generator: ChatGenerator | None = None,
+    *, generator: ChatGenerator | None = None,
 ) -> FastAPI:
     app = FastAPI(
         title="Masari Chat API",
         description=(
-            "Authenticated chat endpoint with per-user limits. Generation requires "
-            "the explicitly enabled evidence-grounded entrypoint."
+            "A chat endpoint without application-level login or request quotas. "
+            "Generation requires the explicitly enabled evidence-grounded entrypoint."
         ),
         version="1.0.0",
     )
-    security = ChatSecurity(clock=clock)
 
     @app.middleware("http")
-    async def protect_chat(request, call_next):
-        # Authenticate and reserve a per-user slot before parsing the body,
-        # including malformed JSON. Never trust a client-supplied user/IP header.
+    async def no_store_chat(request, call_next):
+        response = await call_next(request)
         path = request.scope["path"]
         root_path = request.scope.get("root_path", "").rstrip("/")
         if root_path and path.startswith(root_path + "/"):
             path = path[len(root_path):]
         if request.method == "POST" and path.rstrip("/") == "/chat":
-            try:
-                await security.check_request(request)
-            except HTTPException as exc:
-                return JSONResponse(
-                    status_code=exc.status_code,
-                    content={"detail": exc.detail},
-                    headers={**(exc.headers or {}), "Cache-Control": "no-store"},
-                )
-            response = await call_next(request)
             response.headers["Cache-Control"] = "no-store"
-            return response
-        return await call_next(request)
+        return response
 
     @app.exception_handler(RequestValidationError)
     async def validation_error_handler(request, exc: RequestValidationError):
@@ -100,23 +91,24 @@ def create_app(
             },
         )
 
-    # Preserve route-level defense in depth and HTTP Basic documentation.
-    # Request state prevents a second password check or quota reservation.
     @app.post(
         "/chat",
-        dependencies=[Depends(security.scheme), Depends(security.check_request)],
         responses={
-            401: {"description": "Invalid or missing credentials."},
-            429: {"description": "Per-user request limit reached. See Retry-After."},
             503: {"description": AI_UNAVAILABLE_MESSAGE},
         },
     )
-    async def chat(request: ChatRequest) -> dict[str, str]:
-        # The default entrypoint has no generator; the opt-in entrypoint supplies it.
+    async def chat(request: ChatRequest) -> dict:
+        history = [turn.model_dump() for turn in request.history]
+        choice_response = pathway_choice_response(request.message, history)
+        if choice_response is not None:
+            return choice_response
+        local_reply = deterministic_reply(request.message, knowledge)
+        if local_reply is not None:
+            return {"reply": local_reply}
         if generator is None:
             raise HTTPException(status_code=503, detail=AI_UNAVAILABLE_MESSAGE)
         try:
-            return {"reply": await generator.generate(request.message)}
+            return {"reply": await generator.generate(request.message, history)}
         except Exception:
             # Never expose client errors, submitted text, or credentials.
             raise HTTPException(

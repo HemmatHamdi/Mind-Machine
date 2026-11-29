@@ -80,8 +80,11 @@ def test_items_and_sources_and_page():
     data = client.get("/riasec/items").json()
     assert len(data["items"]) == 18 and "translation_note" in data["source"]
     sources = client.get("/sources").json()["passages"]
-    assert len(sources) == 7
-    assert all(p["status"] in {"verified", "reviewed_report"} for p in sources)
+    assert len(sources) == 24
+    assert all(
+        p["status"] in {"verified", "reviewed_report", "reviewed_copy"}
+        for p in sources
+    )
     page = client.get("/")
     assert page.status_code == 200 and 'dir="rtl"' in page.text
 

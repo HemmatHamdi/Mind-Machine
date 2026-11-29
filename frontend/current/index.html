@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#123c35">
+  <title>مساري | المحادثة</title>
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+  <header class="app-header">
+    <div class="header-row">
+      <button class="brand" type="button" data-view="chat" aria-label="العودة إلى محادثة مساري">
+        <span class="brand-mark" aria-hidden="true">م</span>
+        <span>مساري</span>
+      </button>
+      <nav class="page-nav" aria-label="التنقل الرئيسي">
+        <button class="nav-link active" type="button" data-view="chat" aria-pressed="true">المحادثة</button>
+        <button class="nav-link" type="button" data-view="questions" aria-pressed="false">أسئلة الاستكشاف</button>
+      </nav>
+    </div>
+    <div class="hero-copy" id="chat-hero">
+      <p class="eyebrow">رفيقك في فهم البكالوريا المصرية</p>
+      <h1 id="chat-title" tabindex="-1">اسأل براحتك، ونفكر فيها سوا</h1>
+      <p>معلومات من مصادر محددة، وحوار يرجع لسياق كلامك من غير ما يختار مسارك بدالك.</p>
+    </div>
+    <div class="hero-copy" id="questions-hero" hidden>
+      <p class="eyebrow">خطوة هادية للتفكير</p>
+      <h1 id="questions-title" tabindex="-1">استكشف اهتماماتك</h1>
+      <p>سؤال واحد في كل مرة. تقدر ترجع وتعدّل إجابتك في أي وقت.</p>
+    </div>
+  </header>
+
+  <main class="chat-page page-view" id="chat-page" tabindex="-1">
+    <p class="privacy-note">
+      المحادثة موجودة في الصفحة دي بس. مش بنحفظها؛ تحديث الصفحة بيمسحها.
+    </p>
+
+    <section class="chat-card" aria-label="محادثة مساري">
+      <div class="chat-toolbar">
+        <div>
+          <span class="conversation-label"><span aria-hidden="true"></span> محادثة جديدة</span>
+          <p class="toolbar-note">كل رسالة تقدر تكمل من عند آخر نقطة وصلنا لها.</p>
+        </div>
+        <button class="button button-quiet" id="clear-chat" type="button">مسح المحادثة</button>
+      </div>
+      <div class="transcript" id="transcript" role="log" aria-live="polite" aria-relevant="additions">
+        <article class="message assistant-message">
+          <span class="message-avatar" aria-hidden="true">م</span>
+          <div class="message-body">
+            <p class="message-name">مساري</p>
+            <p>أهلًا! اسألني عن البكالوريا أو كمّل كلامك من غير ما تعيد كل التفاصيل. لو المعلومة مش واضحة في مصادرنا هقولك بصراحة.</p>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <section class="starter-prompts" aria-label="أسئلة للبدء">
+      <p>ممكن تبدأ بـ</p>
+      <div class="prompt-list">
+        <button type="button" class="prompt-chip" data-prompt="ما المواد المقررة في أولى بكالوريا؟">مواد أولى بكالوريا</button>
+        <button type="button" class="prompt-chip" data-prompt="إزاي أختار مسار البكالوريا المناسب ليا؟">محتار أختار مساري</button>
+        <button type="button" class="prompt-chip" data-prompt="إيه الأسئلة اللي أسألها للمرشد عن اختيار المسار؟">أسئلة للمرشد</button>
+      </div>
+    </section>
+
+    <form class="composer" id="chat-form">
+      <label class="visually-hidden" for="message-input">اكتب سؤالك لمساري</label>
+      <textarea id="message-input" rows="2" maxlength="4000"
+        placeholder="اكتب سؤالك هنا…" autocomplete="off" required></textarea>
+      <div class="composer-footer">
+        <span>Enter للإرسال · Shift + Enter لسطر جديد</span>
+        <button class="button button-primary" id="send-button" type="submit">
+          <span>إرسال</span><span aria-hidden="true">←</span>
+        </button>
+      </div>
+    </form>
+
+    <p class="status-message" id="status-message" role="status" aria-live="polite"></p>
+
+    <details class="sources-panel">
+      <summary>مصادر المعلومات وحدودها</summary>
+      <p>الإجابات المعرفية تعتمد على المقاطع المدرجة هنا. التقارير الصحفية أو النسخ المراجعة موضّح وضعها، ومش بديلًا عن نص القرار الرسمي.</p>
+      <ul id="sources-list"></ul>
+    </details>
+  </main>
+
+  <main class="questions-page page-view" id="questions-page" tabindex="-1" hidden>
+    <section class="survey-intro">
+      <span class="section-kicker">مش اختبار ولا اختيار مسار</span>
+      <h2>إجاباتك تساعدك توصف اللي بتحبه</h2>
+      <p>اختياراتك للتفكير في اهتماماتك، مش اختبار قدرات أو تحديد مسار.</p>
+      <details class="source-details">
+        <summary>عن المقياس ومصدره</summary>
+        <p id="source-note">جاري تحميل تفاصيل المصدر…</p>
+      </details>
+      <p class="notice">
+        النتيجة مش ترشيح لمسار بكالوريا. لو محتار في القرار أو محتاج معلومة رسمية،
+        ارجع لمرشد مدرستك.
+      </p>
+    </section>
+
+    <section class="question-card" id="question-card" aria-labelledby="question-title" tabindex="-1">
+      <h2 class="visually-hidden" id="question-title">سؤال الاستكشاف</h2>
+      <div class="progress-row">
+        <span id="question-count">السؤال ١ من ١٨</span>
+        <span id="answer-count">٠ من ١٨ إجابة</span>
+      </div>
+      <progress id="question-progress" max="18" value="0" aria-label="تقدم الإجابة"></progress>
+      <fieldset id="answer-options" class="answer-options">
+        <legend class="visually-hidden">اختار مدى حبك للنشاط</legend>
+      </fieldset>
+      <div class="question-navigation">
+        <button class="button button-quiet" id="previous-question" type="button" disabled>
+          <span aria-hidden="true">→</span> السؤال السابق
+        </button>
+        <button class="button button-primary" id="next-question" type="button" disabled>
+          السؤال التالي <span aria-hidden="true">←</span>
+        </button>
+      </div>
+      <p class="status-message" id="question-status" role="status" aria-live="polite"></p>
+    </section>
+
+    <section class="result-card" id="survey-result" aria-live="polite" tabindex="-1" hidden></section>
+    <p class="privacy-note">إجاباتك لا تُحفظ؛ تحديث الصفحة يبدأ الاستكشاف من جديد.</p>
+  </main>
+  <script src="/static/questions.js" defer></script>
+  <script src="/static/app.js" defer></script>
+</body>
+</html>
