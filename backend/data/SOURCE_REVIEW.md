@@ -90,5 +90,5 @@ related but insufficient passages. The model must answer only from evidence,
 with passage IDs; the backend validates IDs and adds reviewed URLs/notices.
 This checks source wiring, not factual entailment of every generated sentence.
 Offline tests exercise representative queries for the added topics and
-authenticated API requests with a **fake model**, plus out-of-scope refusal and
+API requests with a **fake model**, plus out-of-scope refusal and
 provenance labels. No live Gemini inference is made during source updates.

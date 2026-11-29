@@ -126,29 +126,9 @@ function showStatus(text) {
   $("status-message").textContent = text;
 }
 
-function requireCredentials() {
-  const username = $("username").value.trim();
-  const password = $("password").value;
-  if (!username || !password) {
-    document.querySelector(".auth-panel").open = true;
-    $("username").focus();
-    showStatus("اكتب بيانات الدخول الأول عشان نقدر نكمل المحادثة.");
-    return null;
-  }
-  if (!/^[\x00-\x7f]+$/.test(username + password)) {
-    document.querySelector(".auth-panel").open = true;
-    $("password").focus();
-    showStatus("استخدم بيانات الدخول اللي اتعملت للمشروع؛ بيانات الدخول هنا لازم تكون ASCII.");
-    return null;
-  }
-  return `Basic ${btoa(`${username}:${password}`)}`;
-}
-
 async function sendMessage(message) {
   const text = message.trim();
   if (!text || $("send-button").disabled) return;
-  const authorization = requireCredentials();
-  if (!authorization) return;
 
   const history = conversation.slice(-MAX_HISTORY_MESSAGES).map((turn) => ({
     role: turn.role,
@@ -164,7 +144,6 @@ async function sendMessage(message) {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
-        "Authorization": authorization,
       },
       body: JSON.stringify({message: text, history}),
       cache: "no-store",
@@ -173,20 +152,6 @@ async function sendMessage(message) {
     if (response.ok) {
       appendMessage("assistant", result.reply || "ماوصلنيش رد واضح. جرّب تسأل بطريقة تانية.", {
         actions: Array.isArray(result.actions) ? result.actions : [],
-      });
-      showStatus("");
-    } else if (response.status === 401) {
-      appendMessage("assistant", "بيانات الدخول مش صحيحة. راجع اسم المستخدم وكلمة السر.", {
-        isError: true,
-        remember: false,
-      });
-      document.querySelector(".auth-panel").open = true;
-      $("password").focus();
-      showStatus("");
-    } else if (response.status === 429) {
-      appendMessage("assistant", "وصلت لحدّ الطلبات المؤقت. استنى شوية وجرب تاني.", {
-        isError: true,
-        remember: false,
       });
       showStatus("");
     } else {

@@ -9,7 +9,6 @@ from fastapi.testclient import TestClient
 
 from gemini_adapter import GeminiAdapter
 from knowledge import KNOWLEDGE_PATH, KnowledgeBase, NO_EVIDENCE_REPLY, cited_reply, tokens
-from security import hash_password
 
 
 def fixture_data():
@@ -220,48 +219,30 @@ def test_model_does_not_choose_a_path_for_a_student():
     assert "مش هختار المسار بدلًا منك" in reply
 
 
-def test_authenticated_unsupported_chat_returns_handover_without_network(
-    monkeypatch,
-):
+def test_unsupported_chat_returns_handover_without_network(monkeypatch):
     from approved_main import build_app
 
     monkeypatch.setenv("GEMINI_EXECUTION_APPROVED", "true")
     monkeypatch.setenv("GEMINI_API_KEY", "synthetic-key")
-    monkeypatch.setenv("CHAT_AUTH_USERS", json.dumps({
-        "demo": hash_password("synthetic-password-only"),
-    }))
-    monkeypatch.setenv("CHAT_RATE_LIMIT_REQUESTS", "2")
-    monkeypatch.setenv("CHAT_RATE_LIMIT_WINDOW_SECONDS", "60")
 
     def forbidden(api_key):
         pytest.fail("The shipped corpus must not trigger a model call")
 
     with TestClient(build_app(client_factory=forbidden)) as client:
-        assert client.post(
-            "/chat", json={"message": "ما هي مسارات البكالوريا؟"},
-        ).status_code == 401
-        for _ in range(2):
+        for _ in range(25):
             response = client.post(
                 "/chat", json={"message": "ما هي مسارات البكالوريا؟"},
-                auth=("demo", "synthetic-password-only"),
             )
             assert response.status_code == 200
             assert response.json() == {"reply": NO_EVIDENCE_REPLY}
             assert response.headers["cache-control"] == "no-store"
-        assert client.post(
-            "/chat", json={"message": "ما هي مسارات البكالوريا؟"},
-            auth=("demo", "synthetic-password-only"),
-        ).status_code == 429
 
 
-def test_authenticated_counselor_questions_use_local_guidance(monkeypatch):
+def test_counselor_questions_use_local_guidance(monkeypatch):
     from approved_main import build_app
 
     monkeypatch.setenv("GEMINI_EXECUTION_APPROVED", "true")
     monkeypatch.setenv("GEMINI_API_KEY", "synthetic-key")
-    monkeypatch.setenv("CHAT_AUTH_USERS", json.dumps({
-        "demo": hash_password("synthetic-password-only"),
-    }))
 
     def forbidden(api_key):
         pytest.fail("Counselor question mode must not call Gemini")
@@ -273,7 +254,6 @@ def test_authenticated_counselor_questions_use_local_guidance(monkeypatch):
     with TestClient(build_app(client_factory=forbidden)) as client:
         response = client.post(
             "/chat", json={"message": question},
-            auth=("demo", "synthetic-password-only"),
         )
     assert response.status_code == 200
     assert "الرسم وبناء المجسمات" in response.json()["reply"]
@@ -281,15 +261,12 @@ def test_authenticated_counselor_questions_use_local_guidance(monkeypatch):
     assert "https://www.maspero.eg/" in response.json()["reply"]
 
 
-def test_authenticated_first_year_subject_question_uses_reviewed_list(monkeypatch):
+def test_first_year_subject_question_uses_reviewed_list(monkeypatch):
     from types import SimpleNamespace
     from approved_main import build_app
 
     monkeypatch.setenv("GEMINI_EXECUTION_APPROVED", "true")
     monkeypatch.setenv("GEMINI_API_KEY", "synthetic-key")
-    monkeypatch.setenv("CHAT_AUTH_USERS", json.dumps({
-        "demo": hash_password("synthetic-password-only"),
-    }))
     calls = []
 
     def create(**kwargs):
@@ -307,7 +284,6 @@ def test_authenticated_first_year_subject_question_uses_reviewed_list(monkeypatc
     with TestClient(build_app(client_factory=factory)) as client:
         response = client.post(
             "/chat", json={"message": "قولي مواد سنة أولى بكالوريا"},
-            auth=("demo", "synthetic-password-only"),
         )
     assert response.status_code == 200
     reply = response.json()["reply"]
@@ -320,15 +296,12 @@ def test_authenticated_first_year_subject_question_uses_reviewed_list(monkeypatc
     assert "70%" in evidence[0]["text"]
 
 
-def test_authenticated_first_chance_question_uses_assessment_weights(monkeypatch):
+def test_first_chance_question_uses_assessment_weights(monkeypatch):
     from types import SimpleNamespace
     from approved_main import build_app
 
     monkeypatch.setenv("GEMINI_EXECUTION_APPROVED", "true")
     monkeypatch.setenv("GEMINI_API_KEY", "synthetic-key")
-    monkeypatch.setenv("CHAT_AUTH_USERS", json.dumps({
-        "demo": hash_password("synthetic-password-only"),
-    }))
     requests = []
 
     def create(**kwargs):
@@ -345,7 +318,6 @@ def test_authenticated_first_chance_question_uses_assessment_weights(monkeypatch
         response = client.post(
             "/chat",
             json={"message": "هل لازم أجيب 60% من التقييمات عشان أدخل الفرصة الأولى؟"},
-            auth=("demo", "synthetic-password-only"),
         )
     assert response.status_code == 200
     assert "2026/2027" in response.json()["reply"]
@@ -355,15 +327,12 @@ def test_authenticated_first_chance_question_uses_assessment_weights(monkeypatch
     assert "التقييم الشهري الأول 20%" in evidence[0]["text"]
 
 
-def test_authenticated_report_question_sends_evidence_to_fake_model(monkeypatch):
+def test_report_question_sends_evidence_to_fake_model(monkeypatch):
     from types import SimpleNamespace
     from approved_main import build_app
 
     monkeypatch.setenv("GEMINI_EXECUTION_APPROVED", "true")
     monkeypatch.setenv("GEMINI_API_KEY", "synthetic-key")
-    monkeypatch.setenv("CHAT_AUTH_USERS", json.dumps({
-        "demo": hash_password("synthetic-password-only"),
-    }))
     calls = []
 
     def create(**kwargs):
@@ -376,7 +345,6 @@ def test_authenticated_report_question_sends_evidence_to_fake_model(monkeypatch)
     with TestClient(build_app(client_factory=factory)) as client:
         response = client.post(
             "/chat", json={"message": "متى لقاءات المرشد التعليمي في أولى ثانوي؟"},
-            auth=("demo", "synthetic-password-only"),
         )
     assert response.status_code == 200
     assert response.json()["reply"].startswith("بحسب تقرير ماسبيرو")
@@ -387,15 +355,12 @@ def test_authenticated_report_question_sends_evidence_to_fake_model(monkeypatch)
     assert "وليس نص القرار الأصلي" in evidence[0]["source_note"]
 
 
-def test_engineering_question_through_authenticated_api_with_fake_model(monkeypatch):
+def test_engineering_question_through_api_with_fake_model(monkeypatch):
     from types import SimpleNamespace
     from approved_main import build_app
 
     monkeypatch.setenv("GEMINI_EXECUTION_APPROVED", "true")
     monkeypatch.setenv("GEMINI_API_KEY", "synthetic-key")
-    monkeypatch.setenv("CHAT_AUTH_USERS", json.dumps({
-        "demo": hash_password("synthetic-password-only"),
-    }))
     calls = []
 
     def create(**kwargs):
@@ -411,7 +376,6 @@ def test_engineering_question_through_authenticated_api_with_fake_model(monkeypa
     with TestClient(build_app(client_factory=factory)) as client:
         response = client.post(
             "/chat", json={"message": ENGINEERING_QUESTION},
-            auth=("demo", "synthetic-password-only"),
         )
     assert response.status_code == 200
     reply = response.json()["reply"]

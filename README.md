@@ -7,8 +7,9 @@ prototype**, not a complete educational adviser or a deployed production service
 ## What works now
 
 - FastAPI `POST /chat`: `message` plus optional recent-message context → `reply`
-  and, for pathway-choice requests, optional guidance `actions`; HTTP Basic
-  authentication and single-process per-user rate limiting remain enabled.
+  and, for pathway-choice requests, optional guidance `actions`.
+- No login or application-level request-count quota is applied. Individual messages
+  remain limited to 4,000 characters and the temporary context to 10 messages.
 - The chat sends at most the 10 most recent messages as temporary context. It is
   held in the open page only; refresh clears the conversation and the server
   does not store it.
@@ -59,29 +60,26 @@ python -m pip install -r requirements.txt
 test -f .env || cp .env.example .env
 ```
 
-Then create a demo account and start the one-process server:
+Start the local server:
 
 ```bash
-python create_chat_user.py --username demo
-uvicorn approved_main:app --host 127.0.0.1 --port 8000 --workers 1
+uvicorn main:app --host 127.0.0.1 --port 8000
 ```
 
 The setup steps leave any existing `.env` intact. Open `http://127.0.0.1:8000/`
 for chat and use the **أسئلة الاستكشاف** tab at the top for the question cards,
 or open `/docs` for API documentation. The interface and RIASEC endpoints work
-without a model key; model-backed factual replies stay disabled until the
-approval flag is explicitly enabled.
+without a model key; model-backed factual replies stay disabled by default.
 
 ## Setup and API testing
 
-The only backend is [`backend/`](backend/README.md). If you do not already have a
-private `.env`, create it from the example:
+The only backend is [`backend/`](backend/README.md). Model access is optional and
+is disabled unless explicitly approved.
 
-Configure `CHAT_AUTH_USERS` using the account-creation script. Keep `GEMINI_API_KEY`
-in the private `.env` or a secrets manager, never in source code or browser code.
-Use a Google AI Studio Free Tier project with billing disabled; the application
-cannot verify the project's billing tier. Keep `GEMINI_EXECUTION_APPROVED=false`
-until a live model request is separately approved.
+If a live model request is separately approved, keep `GEMINI_API_KEY` in the
+private `.env` or a secrets manager, never in source code or browser code. Use a
+Google AI Studio Free Tier project with billing disabled; the application cannot
+verify the project's billing tier. Keep `GEMINI_EXECUTION_APPROVED=false` otherwise.
 
 By default, model execution is disabled. Only after explicitly approving live
 usage, set `GEMINI_EXECUTION_APPROVED=true` and start:
@@ -90,24 +88,24 @@ usage, set `GEMINI_EXECUTION_APPROVED=true` and start:
 uvicorn approved_main:app --host 127.0.0.1 --port 8000 --workers 1
 ```
 
-Do not start multiple workers: limits are held in process memory. Starting the
-server does not itself send a model request. `uvicorn main:app` always leaves
-generation disabled; `approved_main:app` enables it only when the approval flag
-is true. The active browser interface and interactive API documentation are at
-`/` and `/docs`.
+Starting the server does not itself send a model request. `uvicorn main:app`
+always leaves generation disabled; `approved_main:app` enables it only when the
+approval flag is true. The active browser interface and API documentation are
+at `/` and `/docs`.
 
-This example prompts for the demo account password. It sends a live model request
-only if model execution has been enabled:
+This example sends a live model request only if model execution has been enabled:
 
 ```powershell
-curl.exe -sS -u demo `
-  -H "Content-Type: application/json" `
+curl.exe -sS -H "Content-Type: application/json" `
   -d '{"message":"متى لقاءات المرشد التعليمي في أولى ثانوي؟"}' `
   http://127.0.0.1:8000/chat
 ```
 
 In macOS/Linux, use `curl` and replace PowerShell backticks with `\` line
 continuations. This sends a live model request only if model execution is enabled.
+The app has no login or per-user request cap; if you enable Gemini and share a
+reachable preview, anyone with its URL can use it. Google’s own model quotas and
+billing rules still apply, so keep the preview private.
 
 See [backend configuration, source review and error behavior](backend/README.md).
 Use fictional questions, not student personal information.

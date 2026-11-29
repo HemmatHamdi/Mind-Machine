@@ -13,7 +13,6 @@ from gemini_adapter import (
     GeminiAdapter, GeminiUnavailable, MAX_OUTPUT_TOKENS, MODEL_ID,
     SYSTEM_INSTRUCTION,
 )
-from security import hash_password
 from knowledge import KnowledgeBase
 
 
@@ -200,18 +199,12 @@ def test_opt_in_entrypoint_calls_fake_model_only_after_chat_request(
 
     monkeypatch.setenv("GEMINI_EXECUTION_APPROVED", "true")
     monkeypatch.setenv("GEMINI_API_KEY", "synthetic-key")
-    monkeypatch.setenv("CHAT_AUTH_USERS", __import__("json").dumps({
-        "demo": hash_password("synthetic-password-123"),
-    }))
-    monkeypatch.setenv("CHAT_RATE_LIMIT_REQUESTS", "10")
-    monkeypatch.setenv("CHAT_RATE_LIMIT_WINDOW_SECONDS", "60")
 
     app = approved_main.build_app(client_factory=factory, knowledge=demo_knowledge)
     assert factories == [] and interactions.calls == []
     with TestClient(app) as client:
         response = client.post(
             "/chat", json={"message": "المسار التجريبي"},
-            auth=("demo", "synthetic-password-123"),
         )
     assert response.status_code == 200
     assert response.json()["reply"].startswith("رد من النموذج الوهمي [TEST1]")

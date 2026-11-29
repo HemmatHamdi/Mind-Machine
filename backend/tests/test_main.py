@@ -1,5 +1,4 @@
 import ast
-import json
 import logging
 from pathlib import Path
 
@@ -7,12 +6,8 @@ import pytest
 from fastapi.testclient import TestClient
 
 from main import AI_UNAVAILABLE_MESSAGE, create_app
-from security import hash_password
 
 
-TEST_USER = "test-user"
-TEST_PASSWORD = "fake-test-password-only"
-TEST_PASSWORD_HASH = hash_password(TEST_PASSWORD)
 PRIVATE_MESSAGE = "private test input"
 # Negative regression fixtures only: none of these settings is read at runtime.
 RETIRED_SETTINGS = (
@@ -26,15 +21,10 @@ RETIRED_SETTINGS = (
 def configure(monkeypatch):
     for name in RETIRED_SETTINGS:
         monkeypatch.delenv(name, raising=False)
-    monkeypatch.setenv("CHAT_AUTH_USERS", json.dumps({TEST_USER: TEST_PASSWORD_HASH}))
-    monkeypatch.setenv("CHAT_RATE_LIMIT_REQUESTS", "1000")
-    monkeypatch.setenv("CHAT_RATE_LIMIT_WINDOW_SECONDS", "60")
 
 
-def authenticated_client():
-    client = TestClient(create_app())
-    client.auth = (TEST_USER, TEST_PASSWORD)
-    return client
+def chat_client():
+    return TestClient(create_app())
 
 
 def test_current_frontend_serves_both_views_from_the_same_page():
@@ -58,12 +48,14 @@ def test_current_frontend_serves_both_views_from_the_same_page():
     assert "localStorage" not in chat_script
     assert "sessionStorage" not in chat_script
     assert "showView" in chat_script
+    assert 'class="auth-panel"' not in page.text
+    assert "Authorization" not in chat_script
 
 
 @pytest.mark.parametrize("message", ["Hello", "  Hello  ", "اشرح معنى API", "x" * 4000])
 def test_valid_chat_is_explicitly_unavailable_without_any_provider_key(message, caplog):
     with caplog.at_level(logging.INFO):
-        response = authenticated_client().post("/chat", json={"message": message})
+        response = chat_client().post("/chat", json={"message": message})
     assert response.status_code == 503
     assert response.json() == {"detail": AI_UNAVAILABLE_MESSAGE}
     assert "currently unavailable" in response.json()["detail"]
@@ -71,8 +63,17 @@ def test_valid_chat_is_explicitly_unavailable_without_any_provider_key(message, 
     assert "reply" not in response.json()
     assert response.headers["cache-control"] == "no-store"
     assert "retry-after" not in response.headers
-    assert TEST_PASSWORD not in response.text + caplog.text
     assert message not in response.text + caplog.text
+
+
+def test_chat_has_no_application_level_request_quota():
+    client = chat_client()
+    responses = [
+        client.post("/chat", json={"message": PRIVATE_MESSAGE})
+        for _ in range(25)
+    ]
+    assert all(response.status_code == 503 for response in responses)
+    assert all(response.status_code != 429 for response in responses)
 
 
 @pytest.mark.parametrize("legacy_present", [False, True])
@@ -82,7 +83,7 @@ def test_no_external_provider_is_contacted_even_with_leftover_settings(
     if legacy_present:
         for name in RETIRED_SETTINGS:
             monkeypatch.setenv(name, "synthetic-retired-setting-not-a-secret")
-    client = authenticated_client()
+    client = chat_client()
     for _ in range(3):
         response = client.post("/chat", json={"message": PRIVATE_MESSAGE})
         assert response.status_code == 503
@@ -97,7 +98,7 @@ def test_no_external_provider_is_contacted_even_with_leftover_settings(
      {"message": 123}, {"message": ["private"]}, {"message": "private-text-" * 400}],
 )
 def test_invalid_messages_are_rejected_without_echoing_input(payload):
-    response = authenticated_client().post("/chat", json=payload)
+    response = chat_client().post("/chat", json=payload)
     assert response.status_code == 422
     assert response.headers["cache-control"] == "no-store"
     assert "private" not in response.text
@@ -107,7 +108,7 @@ def test_invalid_messages_are_rejected_without_echoing_input(payload):
 
 
 def test_malformed_json_does_not_echo_input():
-    response = authenticated_client().post(
+    response = chat_client().post(
         "/chat", content='{"message":"private', headers={"Content-Type": "application/json"}
     )
     assert response.status_code == 422
@@ -123,7 +124,8 @@ def test_openapi_preserves_request_contract_and_documents_unavailability():
     assert request["properties"]["message"]["type"] == "string"
     assert request["properties"]["message"]["maxLength"] == 4000
     assert request["properties"]["history"]["maxItems"] == 10
-    assert route["security"] == [{"HTTPBasic": []}]
+    assert route.get("security", []) == []
+    assert "securitySchemes" not in schema["components"]
     assert route["responses"]["503"]["description"] == AI_UNAVAILABLE_MESSAGE
 
 
@@ -134,7 +136,6 @@ def test_provider_failure_uses_generic_model_configuration_message():
 
     app = create_app(generator=FailingGenerator())
     client = TestClient(app)
-    client.auth = (TEST_USER, TEST_PASSWORD)
     response = client.post("/chat", json={"message": PRIVATE_MESSAGE})
     assert response.status_code == 503
     assert response.json() == {
@@ -157,7 +158,6 @@ def test_short_contextual_history_is_forwarded_to_the_generator():
     generator = HistoryGenerator()
     app = create_app(generator=generator)
     client = TestClient(app)
-    client.auth = (TEST_USER, TEST_PASSWORD)
 
     response = client.post("/chat", json={
         "message": "إيه المواد في أولى بكالوريا؟",
@@ -179,7 +179,7 @@ def test_short_contextual_history_is_forwarded_to_the_generator():
 
 
 def test_pathway_choice_returns_two_user_controlled_options_without_a_model():
-    response = authenticated_client().post(
+    response = chat_client().post(
         "/chat",
         json={"message": "إزاي أختار مسار البكالوريا المناسب ليا؟"},
     )
@@ -193,7 +193,7 @@ def test_pathway_choice_returns_two_user_controlled_options_without_a_model():
 
 
 def test_counselor_question_helper_works_without_model_generation():
-    response = authenticated_client().post(
+    response = chat_client().post(
         "/chat",
         json={"message": "اديني ٣ أسئلة أسألهم للمرشد عن اختيار المسار."},
     )
@@ -204,7 +204,7 @@ def test_counselor_question_helper_works_without_model_generation():
 
 
 def test_short_pathway_choice_followup_uses_recent_context():
-    response = authenticated_client().post("/chat", json={
+    response = chat_client().post("/chat", json={
         "message": "Which one should I choose?",
         "history": [
             {"role": "assistant", "text": "نقدر نقارن مسارات البكالوريا."},
@@ -222,7 +222,7 @@ def test_short_pathway_choice_followup_uses_recent_context():
     [{"role": "user", "text": "context"}] * 11,
 ])
 def test_invalid_context_history_is_rejected(history):
-    response = authenticated_client().post(
+    response = chat_client().post(
         "/chat", json={"message": "Hello", "history": history}
     )
     assert response.status_code == 422

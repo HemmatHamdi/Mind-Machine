@@ -1,8 +1,13 @@
 # Masari backend — Gemini API
 
-FastAPI `POST /chat` keeps HTTP Basic authentication and a per-user, in-process
-rate limit. Its opt-in model adapter can call Google's **Gemini 3.5 Flash-Lite**
+FastAPI `POST /chat` has no login or application-level request-count quota.
+Its opt-in model adapter can call Google's **Gemini 3.5 Flash-Lite**
 (`gemini-3.5-flash-lite`) at most once per request, after local evidence retrieval.
+
+This is intended for the team's private course demo. Anyone who can reach the
+server can submit requests. The app still limits each message to 4,000 characters
+and temporary context to 10 turns. Google model quotas and any billing rules remain
+in force if Gemini is enabled; keep the preview private.
 
 **Current status: reviewed pathway rules and limited reports are enabled.**
 The knowledge base contains short team-written summaries, not model-memory answers.
@@ -11,8 +16,8 @@ Do not use real student data.
 
 ## Grounding and source status
 
-The flow is `/chat` → authentication/rate limit → local pathway-choice actions
-or deterministic guidance (no model call), or Arabic keyword/BM25 search
+The flow is `/chat` → local pathway-choice actions or deterministic guidance
+(no model call), or Arabic keyword/BM25 search
 → reviewed passages → Gemini → citation-ID check → reply with source links/dates.
 The request requires `message` and accepts up to 10 recent user/assistant messages
 as temporary context. The browser holds this context in memory only; refresh
@@ -126,23 +131,14 @@ python -m pip install -r requirements.txt
 test -f .env || cp .env.example .env
 ```
 
-Then create a demo account:
-
-```bash
-python create_chat_user.py --username demo
-```
-
 ## Configuration
 
 Set these in the backend runtime's secrets/configuration; never commit `.env`:
 
 | Name | Required value | Purpose |
 | --- | --- | --- |
-| `CHAT_AUTH_USERS` | Created by `create_chat_user.py` | HTTP Basic accounts |
 | `GEMINI_API_KEY` | Key for a Google AI Studio **Free Tier** project | Authenticates Gemini API requests |
 | `GEMINI_EXECUTION_APPROVED` | Keep unset/`false` until a separately approved live test | Explicitly enables model calls |
-| `CHAT_RATE_LIMIT_REQUESTS` | Optional; default `10` | Per-user request limit |
-| `CHAT_RATE_LIMIT_WINDOW_SECONDS` | Optional; default `60` | Rate-limit window |
 
 Use a Free Tier project with billing/paid usage disabled. This code does not detect
 the Google project tier or prevent paid usage if the key is attached to a billed
@@ -150,6 +146,8 @@ project. Google may use Free Tier prompts and responses to improve its products;
 `store=False` disables interaction-history storage but does not change that Free
 Tier data-use policy. Keep tests fictional and do not send personal information.
 The model's availability and quotas depend on Google's current account limits.
+There is no app-level request cap, but that does not remove provider quotas or
+guarantee unlimited Gemini usage.
 
 The default `main:app` remains disabled. After separate approval for a live model
 request, enable `GEMINI_EXECUTION_APPROVED=true` and run one process:
@@ -172,17 +170,15 @@ also work with model generation disabled and do not spend inference quota.
 
 Open `http://localhost:8000/` for the Arabic chat. Use **أسئلة الاستكشاف** in
 the top navigation to switch to the question cards without leaving the page or
-changing the address. Enter an HTTP Basic username/password created with
-`create_chat_user.py`, type a question and press **إرسال**. The chat sends one
+changing the address. Type a question and press **إرسال**. The chat sends one
 `POST /chat` only on button press and includes at most 10 recent messages. It
 does not save history or automatically retry. Refresh clears the visible
-conversation. The password is not saved by the app.
+conversation. There is no login or application-level request quota.
 Deterministic guidance and pathway-choice options work with model execution
 disabled; factual model-backed chat returns `503`.
 
 ```powershell
-curl.exe -sS -u demo `
-  -H "Content-Type: application/json" `
+curl.exe -sS -H "Content-Type: application/json" `
   -d '{"message":"متى لقاءات المرشد التعليمي في أولى ثانوي؟"}' `
   http://localhost:8000/chat
 ```
@@ -191,8 +187,8 @@ In macOS/Linux, use `curl` and replace PowerShell backticks with `\` line
 continuations.
 
 With the execution flag off, deterministic requests can still return local
-guidance; a factual model-backed request returns `503`. With it on, a valid
-authenticated request returns `{"reply":"..."}`. A matched FAQ can produce a
+guidance; a factual model-backed request returns `503`. With it on, a request
+returns `{"reply":"..."}`. A matched FAQ can produce a
 model answer with source IDs, the report attribution, its link and review date.
 An unsupported question returns the fixed source-unavailable message without a
 model request. The curl above is a **live inference** if execution is enabled;
