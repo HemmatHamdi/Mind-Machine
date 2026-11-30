@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>مساري | اكتشف اهتماماتك</title>
+<meta name="description" content="استبيان قصير عن اهتماماتك ومسارات البكالوريا الأقرب لها. نموذج تجريبي لمشروع جامعي.">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top">
+  <div class="brand"><span class="logo" aria-hidden="true">م</span><div><b>مساري</b><small>Masari</small></div></div>
+</header>
+<main id="app">
+  <section id="intro" class="card hero">
+    <h1>اكتشف اهتماماتك وشوف المسارات القريبة منها</h1>
+    <p class="lead">١٨ سؤال بسيط، حوالي ٣ دقايق.</p>
+    <button class="btn primary" id="start">ابدأ</button>
+  </section>
+
+  <section id="quiz" class="card" hidden>
+    <div class="progress" aria-hidden="true"><i id="bar"></i></div>
+    <p class="count" id="count" aria-live="polite"></p>
+    <h2 id="q" tabindex="-1"></h2>
+    <div id="choices" class="choices" role="radiogroup" aria-labelledby="q"></div>
+    <div class="nav">
+      <button class="btn ghost" id="prev">السؤال اللي قبله</button>
+      <button class="btn ghost" id="next">اللي بعده</button>
+    </div>
+  </section>
+
+  <section id="result" hidden>
+    <div class="card" id="r-head"></div>
+    <div class="card"><h2>اهتماماتك</h2><div id="r-interests"></div></div>
+    <div class="card"><h2>المسارات مرتبة حسب قربها من اهتماماتك</h2><div id="r-paths"></div>
+      <p class="note" id="r-note"></p></div>
+    <div class="card actions">
+      <button class="btn" id="edit">عدّل إجاباتك</button>
+      <button class="btn ghost" id="undo" hidden>ارجع للنتيجة اللي قبل التعديل</button>
+    </div>
+    <div class="card" id="feedback">
+      <h2>رأيك يهمنا (اختياري)</h2>
+      <p class="note">لو دوست "إرسال رأيي"، بنسجل إجاباتك على الأسئلة الـ١٨ ورأيك بدون أي اسم أو إيميل.</p>
+      <fieldset><legend id="fb-q1">المسار الأول عندنا هو الأقرب لك؟</legend><div class="pills" id="fb-fit"></div></fieldset>
+      <fieldset id="fb-better-box" hidden><legend>أنهي مسار كان أحسن؟</legend><div class="pills" id="fb-better"></div></fieldset>
+      <fieldset><legend>اختيارك الحقيقي أو اللي مايل له (لو عايز تقول)</legend><div class="pills" id="fb-choice"></div></fieldset>
+      <button class="btn primary" id="send">إرسال رأيي</button>
+      <p class="status" id="fb-status" role="status" aria-live="polite"></p>
+    </div>
+  </section>
+</main>
+<footer>مشروع Mind &amp; Machine</footer>
+<script src="data.js"></script>
+<script src="logic.js"></script>
+<script src="config.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

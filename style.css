@@ -1,0 +1,50 @@
+:root{--ink:#14213d;--accent:#3a5bd9;--accent2:#6fa8ff;--soft:#eef2ff;--line:#d8dff7;--warn:#fff4d6;--ok:#1f7a4d}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;font-family:"Segoe UI",Tahoma,"Noto Naskh Arabic",system-ui,sans-serif;line-height:1.8;color:#18202f;background:linear-gradient(180deg,#e9eeff 0,#f6f8fd 320px)}
+.top{padding:14px 16px;max-width:42rem;margin:0 auto}
+.brand{display:flex;align-items:center;gap:10px;color:var(--ink)}
+.brand b{font-size:1.25rem;display:block;line-height:1.1}.brand small{color:#5b6785;letter-spacing:.08em}
+.logo{width:42px;height:42px;border-radius:12px;background:linear-gradient(135deg,var(--ink),var(--accent));color:#fff;display:grid;place-items:center;font-weight:700;font-size:1.3rem}
+main{max-width:42rem;margin:0 auto;padding:0 14px 24px}
+.card{background:#fff;border-radius:18px;padding:18px 18px;margin:14px 0;box-shadow:0 2px 14px rgba(20,33,61,.08)}
+.hero h1{font-size:1.55rem;line-height:1.5;margin:.2rem 0 .4rem;color:var(--ink)}
+.lead{font-size:1.05rem;color:#3b4660;margin:0 0 .6rem}
+.facts{padding-inline-start:1.2rem;margin:.4rem 0 1rem;color:#3b4660}
+h2{font-size:1.15rem;margin:.1rem 0 .7rem;color:var(--ink);line-height:1.5}
+.btn{font:inherit;font-weight:600;font-size:1rem;padding:.7rem 1.3rem;border-radius:999px;border:2px solid var(--accent);background:#fff;color:var(--accent);cursor:pointer;min-height:48px}
+.btn.primary{background:var(--accent);color:#fff}
+.btn.ghost{border-color:var(--line);color:#41507a}
+.btn:disabled{opacity:.4;cursor:not-allowed}
+.btn:focus-visible,.choice:focus-within,.pill:focus-within{outline:3px solid #d04000;outline-offset:2px}
+.progress{height:8px;background:var(--soft);border-radius:99px;overflow:hidden}
+.progress i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--accent),var(--accent2));transition:width .3s}
+.count{margin:.6rem 0 0;color:#5b6785;font-size:.9rem}
+#q{font-size:1.3rem;margin:.4rem 0 1rem;min-height:3.6rem;outline:none}
+.choices{display:grid;gap:10px}
+.choice{display:flex;align-items:center;gap:12px;padding:.85rem 1rem;border:2px solid var(--line);border-radius:14px;cursor:pointer;font-size:1.05rem;min-height:54px;background:#fff}
+.choice input{position:absolute;opacity:0}
+.choice .dot{width:22px;height:22px;border-radius:50%;border:2px solid #9aa8dd;flex:none}
+.choice.on{border-color:var(--accent);background:var(--soft)}
+.choice.on .dot{background:var(--accent);box-shadow:inset 0 0 0 4px #fff}
+.nav{display:flex;justify-content:space-between;gap:10px;margin-top:1rem}
+.row{margin:.7rem 0}.row .t{display:flex;justify-content:space-between;gap:8px;font-size:.98rem}
+.row .t b{color:var(--ink)}.row .t span{font-variant-numeric:tabular-nums;font-weight:700;color:var(--accent)}
+.track{height:12px;background:#e6eaf8;border-radius:99px;overflow:hidden;margin-top:4px}
+.track i{display:block;height:100%;background:linear-gradient(90deg,var(--accent),var(--accent2));border-radius:99px;transition:width .5s}
+.row.first .t b::before{content:"الأقرب: ";color:var(--ok);font-weight:600;font-size:.85rem}
+.delta{color:var(--ok);font-size:.85rem;margin-inline-start:6px}
+.note{font-size:.88rem;color:#4a5575;background:var(--warn);padding:.6rem .8rem;border-radius:12px;margin:.8rem 0 0}
+.big{font-size:2rem;letter-spacing:.2em;color:var(--ink);font-weight:800;direction:ltr;text-align:center;margin:.2rem 0}
+#r-head p{margin:.1rem 0;text-align:center;color:#3b4660}
+.actions{display:flex;gap:10px;flex-wrap:wrap}
+fieldset{border:0;padding:0;margin:.8rem 0}legend{font-weight:600;margin-bottom:.3rem;padding:0}
+.pills{display:flex;flex-wrap:wrap;gap:8px}
+.pill{position:relative;padding:.45rem .95rem;border:2px solid var(--line);border-radius:99px;cursor:pointer;font-size:.95rem}
+.pill input{position:absolute;opacity:0}.pill.on{background:var(--accent);border-color:var(--accent);color:#fff}
+.status{min-height:1.6rem;font-weight:600;color:var(--ok);margin:.5rem 0 0}
+.small{font-size:.9rem}.small ul{padding-inline-start:1.2rem;word-break:break-word}
+footer{max-width:42rem;margin:0 auto;padding:0 16px 28px;color:#66708f;font-size:.82rem;text-align:center}
+a{color:var(--accent)}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
