@@ -45,7 +45,8 @@ class ChatRequest(BaseModel):
         return value.strip()
 
 
-STATIC_DIR = Path(__file__).with_name("static")
+# Static files (frontend) are served from the project root /frontend/ folder
+STATIC_DIR = Path(__file__).parent.parent / "frontend"
 
 
 class ScoreRequest(BaseModel):
