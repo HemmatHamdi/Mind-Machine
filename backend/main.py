@@ -1,27 +1,28 @@
-"""Authenticated chat API; generation is disabled unless explicitly injected."""
+"""Masari API: local guidance, interests and evidence-grounded Gemini chat."""
 
+import os
 import time
 from collections.abc import Callable
+from pathlib import Path
 from typing import Protocol
 
 from dotenv import load_dotenv
 from fastapi import Depends, FastAPI, HTTPException
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import JSONResponse
-from typing import Literal
+from fastapi.responses import FileResponse, JSONResponse
 
 from pydantic import BaseModel, Field, field_validator
 
-from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
-from pathlib import Path
 
-from knowledge import KnowledgeBase
+from gemini_adapter import GeminiAdapter, GeminiUnavailable
+from guide import SOURCE_REGISTER, local_reply, split_shopping_request
+from knowledge import KnowledgeBase, NO_EVIDENCE_REPLY, cited_reply
 from security import ChatSecurity
 from pathway_fit import RULES as PATHWAY_RULES, suggest
 from riasec import ITEMS, SCALE, SOURCE, TYPES, score
 
-load_dotenv()
+load_dotenv(Path(__file__).with_name(".env"), encoding="utf-8-sig")
 
 MAX_MESSAGE_LENGTH = 4_000
 AI_UNAVAILABLE_MESSAGE = (
@@ -54,16 +55,27 @@ class ScoreRequest(BaseModel):
 def create_app(
     *, clock: Callable[[], float] = time.monotonic,
     generator: ChatGenerator | None = None,
+    client_factory: Callable | None = None,
+    knowledge: KnowledgeBase | None = None,
 ) -> FastAPI:
     app = FastAPI(
         title="Masari Chat API",
-        description=(
-            "Authenticated chat endpoint with per-user limits. Generation requires "
-            "the explicitly enabled evidence-grounded entrypoint."
-        ),
+        description="Local educational guidance, RIASEC and source-grounded chat.",
         version="1.0.0",
     )
     security = ChatSecurity(clock=clock)
+    knowledge = knowledge if knowledge is not None else KnowledgeBase.load()
+    offline = os.getenv("MASARI_OFFLINE_DEMO", "").lower() == "true"
+    key = (os.getenv("GEMINI_API_KEY") or os.getenv("GOOGLE_API_KEY") or "").strip()
+    if (generator is None and not offline and key
+            and os.getenv("GEMINI_EXECUTION_APPROVED") == "true"
+            and os.getenv("GEMINI_FREE_PLAN_CONFIRMED", "true").strip().lower() == "true"):
+        generator = GeminiAdapter(api_key=key, knowledge=knowledge,
+                                  **({"client_factory": client_factory} if client_factory else {}))
+
+    @app.get("/health")
+    async def health() -> dict[str, str]:
+        return {"status": "ok"}
 
     @app.middleware("http")
     async def protect_chat(request, call_next):
@@ -112,20 +124,28 @@ def create_app(
         },
     )
     async def chat(request: ChatRequest) -> dict[str, str]:
-        # The default entrypoint has no generator; the opt-in entrypoint supplies it.
-        if generator is None:
-            raise HTTPException(status_code=503, detail=AI_UNAVAILABLE_MESSAGE)
-        try:
-            return {"reply": await generator.generate(request.message)}
-        except Exception:
-            # Never expose client errors, submitted text, or credentials.
-            raise HTTPException(
-                status_code=503,
-                detail="AI generation is temporarily unavailable. "
-                       "Please check the model configuration and API quota.",
-            ) from None
-
-    knowledge = KnowledgeBase.load()
+        question, notice = split_shopping_request(request.message)
+        if not question:
+            return {"reply": notice}
+        reply = local_reply(question)
+        if reply is None and offline:
+            passages = knowledge.chat_evidence(question)
+            if passages:
+                best = passages[0]
+                reply = "(عرض محلي بدون ذكاء اصطناعي)\n" + cited_reply(
+                    f"{best['text']} [{best['id']}]", [best])
+            else:
+                reply = NO_EVIDENCE_REPLY
+        if reply is None:
+            if generator is None:
+                raise HTTPException(status_code=503, detail=AI_UNAVAILABLE_MESSAGE)
+            try:
+                reply = await generator.generate(question)
+            except GeminiUnavailable as exc:
+                raise HTTPException(status_code=exc.status, detail=exc.detail) from None
+            except Exception:
+                raise HTTPException(status_code=503, detail=GeminiUnavailable.detail) from None
+        return {"reply": reply + ("\n\n" + notice if notice else "")}
 
     @app.get("/riasec/items")
     async def riasec_items() -> dict:
@@ -144,7 +164,7 @@ def create_app(
 
     @app.get("/sources")
     async def sources() -> dict:
-        return {"passages": [
+        return {"pathway_register": SOURCE_REGISTER, "passages": [
             {"id": p["id"], "title": p["title"], "source_title": p["source"]["title"],
              "url": p["source"]["url"], "status": p["source"]["status"],
              "checked_on": p["checked_on"], "notice": p["source"].get("notice", "")}

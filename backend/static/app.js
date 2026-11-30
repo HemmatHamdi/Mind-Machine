@@ -122,8 +122,10 @@ function reset() {
 
 async function send() {
   const out = $("reply");
+  if (!$("msg").value.trim() || $("send").disabled) return;
   const auth = btoa(unescape(encodeURIComponent($("user").value + ":" + $("pass").value)));
   out.textContent = "جاري الإرسال...";
+  $("send").disabled = true;
   try {
     const res = await fetch("/chat", {
       method: "POST",
@@ -131,12 +133,14 @@ async function send() {
       body: JSON.stringify({message: $("msg").value}),
     });
     const body = await res.json().catch(() => ({}));
-    if (res.ok) out.textContent = body.reply ?? JSON.stringify(body);
+    if (res.ok) renderReply(out, body.reply);
     else if (res.status === 401) out.textContent = "اسم المستخدم أو كلمة السر غلط.";
     else if (res.status === 429) out.textContent = "طلبات كتير، استنى شوية وحاول تاني.";
     else out.textContent = typeof body.detail === "string" ? body.detail : "حصل خطأ (" + res.status + ").";
   } catch (e) {
     out.textContent = "مقدرتش أوصل للسيرفر.";
+  } finally {
+    $("send").disabled = false;
   }
 }
 
@@ -175,6 +179,7 @@ async function init() {
     li.textContent = `[${p.id}] ${p.title} - ${p.source_title} - الحالة: ${status} - آخر مراجعة: ${p.checked_on} - ${p.url}`;
     ul.append(li);
   }
+  $("pathway-register").textContent = src.pathway_register;
   $("score").onclick = scoreNow; $("undo").onclick = undo;
   $("reset").onclick = reset; $("send").onclick = send;
 }

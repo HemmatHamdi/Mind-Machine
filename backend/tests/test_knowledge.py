@@ -8,7 +8,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from gemini_adapter import GeminiAdapter
-from knowledge import KnowledgeBase, NO_EVIDENCE_REPLY, cited_reply, tokens
+from knowledge import KNOWLEDGE_PATH, KnowledgeBase, NO_EVIDENCE_REPLY, cited_reply, tokens
 from security import hash_password
 
 
@@ -61,6 +61,52 @@ def test_bm25_returns_at_most_three_passages():
     assert len(KnowledgeBase(data).retrieve("المسار التجريبي")) == 3
 
 
+def test_optional_file_aliases_and_public_sources(tmp_path, monkeypatch):
+    from main import create_app
+
+    base = tmp_path / "knowledge.json"
+    base.write_text(json.dumps(fixture_data()), encoding="utf-8")
+    monkeypatch.setattr("knowledge.KNOWLEDGE_PATH", base)
+    assert [p["id"] for p in KnowledgeBase.load().passages] == ["TEST1"]
+
+    report = {"title": "Fictional secondary report", "status": "reviewed_report",
+              "url": "https://example.invalid/report", "notice": "تقرير خيالي للاختبار"}
+    pending = dict(report, status="pending")
+    passage = dict(fixture_data()["passages"][0], source_id="report", id="TEST2",
+                   questions=["أدوّر فين على كراسة النجوم؟", "ألوان القمر"])
+    extra = {"sources": {"report": report, "pending": pending},
+             "passages": [passage, dict(passage, source_id="pending", id="TEST3")]}
+    (tmp_path / "baccalaureate.json").write_text(json.dumps(extra), encoding="utf-8")
+    kb = KnowledgeBase.load()
+    for question in ["أدور فين على كراسة النجوم؟", "فين على كراسة النجوم؟"]:
+        assert [p["id"] for p in kb.retrieve(question)] == ["TEST2"]
+    assert not kb.retrieve("النجوم القمر")  # Can't combine two unrelated aliases.
+    assert not kb.retrieve("كراسة النجوم دهب سفر")
+    assert kb.retrieve("المسار التجريبي")[0]["id"] == "TEST1"
+    rows = TestClient(create_app(knowledge=kb)).get("/sources").json()["passages"]
+    assert [(p["id"], p["status"], p["notice"]) for p in rows] == [
+        ("TEST1", "verified", ""), ("TEST2", "reviewed_report", report["notice"])]
+    assert cited_reply("خيالي [TEST2]", kb.passages).startswith(report["notice"])
+    assert report["notice"] not in cited_reply("خيالي [TEST1]", kb.passages)
+
+
+@pytest.mark.parametrize(("data", "message"), [
+    ({"sources": {"fictional": {}}, "passages": []}, "Duplicate source ID: fictional"),
+    ({"sources": {}, "passages": [{"id": "TEST1", "verified": False}]}, "passage ID: TEST1"),
+])
+def test_duplicate_ids_fail_even_for_inactive_records(data, message):
+    with pytest.raises(ValueError, match=message):
+        KnowledgeBase(fixture_data(), data)
+
+
+def test_duplicate_source_keys_in_json_fail(tmp_path, monkeypatch):
+    base = tmp_path / "knowledge.json"
+    base.write_text('{"sources":{"fictional":{}, "fictional":{}}, "passages":[]}')
+    monkeypatch.setattr("knowledge.KNOWLEDGE_PATH", base)
+    with pytest.raises(ValueError, match="Duplicate JSON key: fictional"):
+        KnowledgeBase.load()
+
+
 def test_only_cited_reviewed_links_and_dates_are_appended():
     passages = KnowledgeBase(fixture_data()).retrieve("المسار التجريبي")
     reply = cited_reply("رد خيالي [TEST1]", passages)
@@ -79,8 +125,13 @@ def test_missing_unretrieved_citations_or_model_links_are_rejected(reply):
     assert cited_reply(reply, passages) == NO_EVIDENCE_REPLY
 
 
-def test_shipped_corpus_distinguishes_report_from_pending_decrees():
-    kb = KnowledgeBase.load()
+@pytest.fixture
+def original_faq():
+    return KnowledgeBase(json.loads(KNOWLEDGE_PATH.read_text(encoding="utf-8")))
+
+
+def test_original_report_distinguished_from_pending_decrees(original_faq):
+    kb = original_faq
     assert len(kb.passages) == 7
     assert {p["source_id"] for p in kb.passages} == {"maspero_faq_2026_11_12"}
     for passage in kb.passages:
@@ -106,8 +157,8 @@ def test_report_faq_topics_are_retrieved(question, passage_id):
     "كم عدد مواد البكالوريا؟", "ما هي رسوم الإعادة؟",
     "ما هي كليات مسار الأعمال؟", "هل الطب أفضل من الهندسة؟",
 ])
-def test_report_does_not_cover_all_rules_or_admissions(question):
-    assert KnowledgeBase.load().retrieve(question) == []
+def test_report_does_not_cover_all_rules_or_admissions(original_faq, question):
+    assert original_faq.retrieve(question) == []
 
 
 def test_reviewed_report_always_has_a_visible_attribution():
@@ -134,7 +185,7 @@ def test_no_evidence_means_no_provider_client():
 def test_authenticated_unsupported_chat_returns_handover_without_network(
     monkeypatch,
 ):
-    from approved_main import build_app
+    from main import create_app
 
     monkeypatch.setenv("GEMINI_EXECUTION_APPROVED", "true")
     monkeypatch.setenv("GEMINI_API_KEY", "synthetic-key")
@@ -147,27 +198,27 @@ def test_authenticated_unsupported_chat_returns_handover_without_network(
     def forbidden(api_key):
         pytest.fail("The shipped corpus must not trigger a model call")
 
-    with TestClient(build_app(client_factory=forbidden)) as client:
+    with TestClient(create_app(client_factory=forbidden)) as client:
         assert client.post(
-            "/chat", json={"message": "ما هي مسارات البكالوريا؟"},
+             "/chat", json={"message": "فين كوكب زحل؟"},
         ).status_code == 401
         for _ in range(2):
             response = client.post(
-                "/chat", json={"message": "ما هي مسارات البكالوريا؟"},
+                "/chat", json={"message": "فين كوكب زحل؟"},
                 auth=("demo", "synthetic-password-only"),
             )
             assert response.status_code == 200
             assert response.json() == {"reply": NO_EVIDENCE_REPLY}
             assert response.headers["cache-control"] == "no-store"
         assert client.post(
-            "/chat", json={"message": "ما هي مسارات البكالوريا؟"},
+            "/chat", json={"message": "فين كوكب زحل؟"},
             auth=("demo", "synthetic-password-only"),
         ).status_code == 429
 
 
 def test_authenticated_report_question_sends_evidence_to_fake_model(monkeypatch):
     from types import SimpleNamespace
-    from approved_main import build_app
+    from main import create_app
 
     monkeypatch.setenv("GEMINI_EXECUTION_APPROVED", "true")
     monkeypatch.setenv("GEMINI_API_KEY", "synthetic-key")
@@ -178,12 +229,12 @@ def test_authenticated_report_question_sends_evidence_to_fake_model(monkeypatch)
 
     def create(**kwargs):
         calls.append(kwargs)
-        return SimpleNamespace(output_text="رد وهمي لاختبار الربط [FAQ_GUIDANCE]")
+        return SimpleNamespace(status="completed", output_text="رد وهمي لاختبار الربط [FAQ_GUIDANCE]")
 
     def factory(api_key):
         return SimpleNamespace(interactions=SimpleNamespace(create=create))
 
-    with TestClient(build_app(client_factory=factory)) as client:
+    with TestClient(create_app(client_factory=factory)) as client:
         response = client.post(
             "/chat", json={"message": "متى لقاءات المرشد التعليمي في أولى ثانوي؟"},
             auth=("demo", "synthetic-password-only"),

@@ -43,7 +43,7 @@ class FakeInteractions:
         self.calls.append(kwargs)
         if isinstance(self.output, Exception):
             raise self.output
-        return SimpleNamespace(output_text=self.output)
+        return SimpleNamespace(status="completed", output_text=self.output)
 
 
 def test_adapter_calls_selected_model_once_without_storing_history(demo_knowledge):
@@ -74,6 +74,7 @@ def test_adapter_calls_selected_model_once_without_storing_history(demo_knowledg
         "system_instruction": SYSTEM_INSTRUCTION,
         "generation_config": {"max_output_tokens": MAX_OUTPUT_TOKENS},
         "store": False,
+        "automatic_continuation": False,
     }]
     assert MODEL_ID == "gemini-3.5-flash-lite"
     assert "synthetic-gemini-key" not in repr(interactions.calls)
@@ -91,6 +92,34 @@ def test_provider_error_is_generic_and_not_retried(demo_knowledge):
     assert len(interactions.calls) == 1
     assert "synthetic key" not in str(caught.value)
     assert "synthetic question" not in str(caught.value)
+
+
+def test_pathway_comparison_sends_only_relevant_rows_with_verified_gazette_source():
+    interactions = FakeInteractions("مقارنة [S1]")
+    adapter = GeminiAdapter(api_key="synthetic",
+                            client_factory=lambda _: SimpleNamespace(interactions=interactions))
+    reply = asyncio.run(adapter.generate("قارن بين مسار الأعمال ومسار الآداب والفنون"))
+    passage = json.loads(interactions.calls[0]["input"])["evidence"][0]
+    assert passage["id"] == "S1"
+    assert "الأعمال" in passage["text"] and "الفنون" in passage["text"]
+    assert "الهندسة" not in passage["text"]
+    assert "الوقائع المصرية" in passage["source_note"]
+    assert "https://lawhub.info" in reply
+    assert "الوقائع المصرية" in reply
+
+
+@pytest.mark.parametrize("status,expected", [(429, 429), (504, 504), (403, 503)])
+def test_provider_status_is_preserved_without_leaking_details(demo_knowledge, status, expected):
+    failure = RuntimeError("private provider detail")
+    failure.status_code = status
+    interactions = FakeInteractions(failure)
+    adapter = GeminiAdapter(api_key="synthetic", knowledge=demo_knowledge,
+                            client_factory=lambda _: SimpleNamespace(interactions=interactions))
+    with pytest.raises(GeminiUnavailable) as caught:
+        asyncio.run(adapter.generate("المسار التجريبي"))
+    assert caught.value.status == expected
+    assert "private" not in caught.value.detail
+    assert len(interactions.calls) == 1
 
 
 @pytest.mark.parametrize("output", [
@@ -150,7 +179,7 @@ def test_invalid_input_never_constructs_client(message):
 def test_opt_in_entrypoint_calls_fake_model_only_after_chat_request(
     monkeypatch, demo_knowledge,
 ):
-    import approved_main
+    from main import create_app
 
     interactions = FakeInteractions("رد من النموذج الوهمي [TEST1]")
     factories = []
@@ -167,7 +196,7 @@ def test_opt_in_entrypoint_calls_fake_model_only_after_chat_request(
     monkeypatch.setenv("CHAT_RATE_LIMIT_REQUESTS", "10")
     monkeypatch.setenv("CHAT_RATE_LIMIT_WINDOW_SECONDS", "60")
 
-    app = approved_main.build_app(client_factory=factory, knowledge=demo_knowledge)
+    app = create_app(client_factory=factory, knowledge=demo_knowledge)
     assert factories == [] and interactions.calls == []
     with TestClient(app) as client:
         response = client.post(

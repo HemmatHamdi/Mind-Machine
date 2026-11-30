@@ -1,7 +1,5 @@
-import ast
 import json
 import logging
-from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
@@ -121,35 +119,42 @@ def test_provider_failure_uses_generic_model_configuration_message():
     assert PRIVATE_MESSAGE not in response.text
 
 
-def test_runtime_and_template_have_no_provider_configuration_or_client():
-    backend = Path(__file__).resolve().parents[1]
-    for path in backend.glob("*.py"):
-        if path.name in {"gemini_adapter.py", "approved_main.py"}:
-            continue
-        tree = ast.parse(path.read_text())
-        for node in ast.walk(tree):
-            if isinstance(node, ast.Import):
-                modules = [alias.name.split(".")[0] for alias in node.names]
-            elif isinstance(node, ast.ImportFrom):
-                modules = [(node.module or "").split(".")[0]]
-            else:
-                continue
-            assert not set(modules) & {
-                "httpx", "requests", "urllib", "aiohttp", "groq", "google", "openai"
-            }
-        text = path.read_text().lower()
-        if path.name == "knowledge.py":
-            text = text.replace("https://moe.gov.eg/", "")
-        assert "https://" not in text
-        assert "groq" not in text
-        assert "gemini" not in text
-    gemini_source = (backend / "gemini_adapter.py").read_text()
-    assert 'MODEL_ID = "gemini-3.5-flash-lite"' in gemini_source
-    assert "store=False" in gemini_source
-    template = (backend / ".env.example").read_text()
-    requirements = (backend / "requirements.txt").read_text().lower()
-    for name in RETIRED_SETTINGS:
-        assert name not in template
-    assert "httpx" not in requirements
-    assert "groq" not in requirements
-    assert "google-genai" in requirements
+@pytest.mark.parametrize(("question", "expected"), [
+    ("عرف نفسك", ["أنا مساري"]),
+    ("مواد المسارات", ["الصف الثاني الثانوي", "الوقائع المصرية", "https://lawhub.info"]),
+    ("إيه هي مواد البكالوريا؟", ["أي صف", "كل مسار"]),
+    ("إيه هي مواد التخصص في كل مسار؟", ["الصف الثاني الثانوي", "الوقائع المصرية"]),
+    ("وريني جدول مواد التخصص لكل مسار", ["الصف الثاني الثانوي", "الوقائع المصرية"]),
+    ("مواد مسار الأعمال وكمان رشح موبايل", ["المحاسبة", "خارج نطاق"]),
+    ("هدرس ايه في كلية حاسبات؟", ["الخطة الدراسية"]),
+    ("مصادرك", ["[S1]", "[S5]"]),
+    ("إزاي أساعد بنتي تختار مسار مناسب؟", ["مادتين", "المرشد"]),
+])
+def test_local_chat_works_without_provider(question, expected):
+    client = authenticated_client()
+    response = client.post("/chat", json={"message": question})
+    assert response.status_code == 200
+    assert all(text in response.json()["reply"] for text in expected)
+
+
+def test_health_without_accounts(monkeypatch):
+    monkeypatch.delenv("CHAT_AUTH_USERS", raising=False)
+    assert TestClient(create_app()).get("/health").json() == {"status": "ok"}
+
+
+def test_offline_mode_takes_precedence_over_live_settings(monkeypatch):
+    monkeypatch.setenv("GEMINI_API_KEY", "synthetic")
+    monkeypatch.setenv("GEMINI_EXECUTION_APPROVED", "true")
+    monkeypatch.setenv("MASARI_OFFLINE_DEMO", "true")
+    response = authenticated_client().post("/chat", json={"message": "تقييم الثقافة المالية"})
+    assert "بدون ذكاء اصطناعي" in response.json()["reply"]
+    assert "[FAQ_FINANCE]" in response.json()["reply"]
+
+
+@pytest.mark.parametrize(("approved", "free_plan"), [("false", "true"), ("true", "false")])
+def test_disabled_execution_blocks_matched_question(monkeypatch, approved, free_plan):
+    monkeypatch.setenv("GEMINI_API_KEY", "synthetic")
+    monkeypatch.setenv("GEMINI_EXECUTION_APPROVED", approved)
+    monkeypatch.setenv("GEMINI_FREE_PLAN_CONFIRMED", free_plan)
+    response = authenticated_client().post("/chat", json={"message": "تقييم الثقافة المالية"})
+    assert response.status_code == 503

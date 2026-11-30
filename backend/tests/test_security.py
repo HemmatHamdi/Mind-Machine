@@ -2,6 +2,7 @@ import base64
 import json
 import logging
 import math
+import os
 from concurrent.futures import ThreadPoolExecutor
 
 import pytest
@@ -256,7 +257,8 @@ def test_account_helper_writes_hash_only_preserves_config_and_permissions(tmp_pa
     assert verify_password(ALICE[1], users["alice"])
     assert values["CHAT_RATE_LIMIT_REQUESTS"] == "7"
     assert values["CHAT_RATE_LIMIT_WINDOW_SECONDS"] == "120"
-    assert env.stat().st_mode & 0o777 == 0o600
+    if os.name == "posix":
+        assert env.stat().st_mode & 0o777 == 0o600
     assert ALICE[1] not in env.read_text()
     assert BOB[1] not in env.read_text()
     assert capsys.readouterr().out == ""
@@ -265,7 +267,8 @@ def test_account_helper_writes_hash_only_preserves_config_and_permissions(tmp_pa
 def test_account_helper_creates_a_private_env_file(tmp_path):
     env = tmp_path / ".env"
     add_user(env, *ALICE)
-    assert env.stat().st_mode & 0o777 == 0o600
+    if os.name == "posix":
+        assert env.stat().st_mode & 0o777 == 0o600
     assert verify_password(ALICE[1], parse_users(dotenv_values(env)["CHAT_AUTH_USERS"])["alice"])
 
 
@@ -275,7 +278,12 @@ def test_account_helper_rejects_tracked_template_and_symlink(tmp_path):
     target = tmp_path / "target"
     target.write_text("unchanged")
     link = tmp_path / ".env"
-    link.symlink_to(target)
+    try:
+        link.symlink_to(target)
+    except OSError as exc:
+        if getattr(exc, "winerror", None) == 1314:
+            pytest.skip("Windows account cannot create symlinks")
+        raise
     with pytest.raises(ValueError):
         add_user(link, *ALICE)
     assert target.read_text() == "unchanged"

@@ -28,3 +28,8 @@ pre{white-space:pre-wrap;background:var(--soft);padding:.8rem;border-radius:10px
 .hint{color:#445;font-size:.9rem}
 #sources{padding-inline-start:1.2rem;font-size:.9rem;word-break:break-word}
 @media (prefers-reduced-motion:reduce){.bar span{transition:none}}
+#reply,.table-wrap,#pathway-register{overflow-wrap:anywhere}
+.table-wrap{overflow-x:auto}
+#reply table{border-collapse:collapse;width:100%}
+#reply td,#reply th{padding:.5rem;border:1px solid #c9d2f5;text-align:start}
+#reply th{background:var(--soft)}

@@ -5,6 +5,8 @@ import json
 import threading
 from collections.abc import Callable
 
+import httpx
+
 from knowledge import KnowledgeBase, NO_EVIDENCE_REPLY, cited_reply
 
 MODEL_ID = "gemini-3.5-flash-lite"
@@ -25,11 +27,22 @@ student, predict ability or success, or request personal data.
 Respect each passage's source_note: a Ministry-attributed media report is not the
 original decree. Preserve exceptions and do not infer deadlines, admissions or
 all-pathway rules from a narrowly scoped FAQ.
+For comparisons, use the student's stated interests. For families, suggest a
+question to ask the student and a next step with their counselor.
 """
 
 
 class GeminiUnavailable(Exception):
     """Content-free provider error; never expose provider responses or credentials."""
+
+    status = 503
+    detail = ("AI generation is temporarily unavailable. "
+              "Please check the model configuration and API quota.")
+
+    def __init__(self, status: int = 503, detail: str | None = None):
+        super().__init__()
+        self.status = status
+        self.detail = detail or type(self).detail
 
 
 def _client_factory(api_key: str):
@@ -39,6 +52,7 @@ def _client_factory(api_key: str):
     return genai.Client(
         api_key=api_key,
         http_options=types.HttpOptions(
+            timeout=30_000,
             retry_options=types.HttpRetryOptions(attempts=1),
         ),
     )
@@ -80,7 +94,14 @@ class GeminiAdapter:
             system_instruction=SYSTEM_INSTRUCTION,
             generation_config={"max_output_tokens": MAX_OUTPUT_TOKENS},
             store=False,
+            automatic_continuation=False,
         )
+        if response.status in {"incomplete", "requires_continuation"}:
+            return ("من مساري: الرد الآلي لم يكتمل. جرّب سؤالاً عن مسار واحد وصف دراسي واحد."
+                    if any("\u0600" <= c <= "\u06ff" for c in message)
+                    else "Masari: The reply was incomplete. Try one pathway and one school year.")
+        if response.status != "completed":
+            raise GeminiUnavailable()
         reply = getattr(response, "output_text", None)
         if (
             not isinstance(reply, str) or not reply.strip()
@@ -92,12 +113,23 @@ class GeminiAdapter:
     async def generate(self, message: str) -> str:
         if not isinstance(message, str) or not message.strip() or len(message) > 4_000:
             raise GeminiUnavailable()
-        passages = self._knowledge.retrieve(message)
+        passages = self._knowledge.chat_evidence(message)
         if not passages:
             return NO_EVIDENCE_REPLY
         try:
             return await asyncio.to_thread(
                 self._generate_sync, message.strip(), passages,
             )
-        except Exception:
+        except (TimeoutError, httpx.TimeoutException):
+            raise GeminiUnavailable(504, "The AI service timed out.") from None
+        except Exception as exc:
+            status = getattr(exc, "status_code", None) or getattr(exc, "code", None)
+            if status == 429:
+                raise GeminiUnavailable(429, "AI service quota reached. Try again later.") from None
+            if status == 504 or isinstance(exc.__cause__, httpx.TimeoutException):
+                raise GeminiUnavailable(504, "The AI service timed out.") from None
+            if status in {401, 403, 404}:
+                raise GeminiUnavailable(503, "Check the AI service key and model access.") from None
+            if isinstance(exc.__cause__, httpx.RequestError):
+                raise GeminiUnavailable(502, "The AI service could not be reached.") from None
             raise GeminiUnavailable() from None

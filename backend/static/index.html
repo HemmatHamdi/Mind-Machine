@@ -31,6 +31,7 @@
 <section aria-labelledby="h-sources">
   <h2 id="h-sources">٢. مصادر المعلومات ووضع التحقق</h2>
   <ul id="sources"></ul>
+  <details><summary>مصادر مواد المسارات وحدود التحقق</summary><pre id="pathway-register" dir="auto"></pre></details>
 </section>
 <section aria-labelledby="h-chat">
   <h2 id="h-chat">٣. اسأل مساري</h2>
@@ -39,11 +40,13 @@
     <label>كلمة السر <input id="pass" type="password" autocomplete="current-password" dir="ltr"></label>
   </div>
   <label for="msg">سؤالك</label>
-  <textarea id="msg" rows="3"></textarea>
+  <textarea id="msg" rows="3" maxlength="4000" dir="auto"></textarea>
   <button type="button" id="send">إرسال</button>
-  <pre id="reply" role="status" aria-live="polite"></pre>
+  <div id="reply" role="status" aria-live="polite"></div>
 </section>
 </main>
+<script src="/static/marked.js"></script>
+<script src="/static/render-reply.js"></script>
 <script src="/static/app.js"></script>
 </body>
 </html>
