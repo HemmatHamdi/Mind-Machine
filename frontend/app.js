@@ -431,6 +431,11 @@ function typeReply(target, text, scrollEl) {
   });
 }
 
+// Shown when the AI model was unavailable (quota, outage) and the server answered from sources directly.
+function degradedNote() {
+  return el("p", "degraded-note", "⚠ المساعد الذكي مش متاح مؤقتًا، فالرد ده جاي من المصادر المراجَعة مباشرة. جرّب تاني بعد شوية.");
+}
+
 const CHAT_STEPS = ["بفكر في سؤالك…", "بدوّر في المصادر المراجَعة…", "بتأكد من المعلومة…", "بكتب الإجابة…"];
 
 async function ask(text) {
@@ -457,6 +462,7 @@ async function ask(text) {
       const bubble = addMessage("bot", "");
       addThought(bubble, seconds);
       await typeReply(bubble, body.reply, scroller);
+      if (body.degraded) bubble.parentElement.append(degradedNote());
       if (sources.length) {
         const list = renderSources(sources);
         list.classList.add("fade-in");
@@ -650,6 +656,7 @@ async function helperAsk(text) {
       store.set(DB_KEY, db);
       const bubble = hpAdd("bot", "");
       await typeReply(bubble.lastChild, body.reply, hpLog);
+      if (body.degraded) bubble.append(degradedNote());
     } else if (res.status === 429) hpAdd("bot", "بعت أسئلة كتير ورا بعض. استنى دقيقة وحاول تاني.", "error");
     else hpAdd("bot", typeof body.detail === "string" ? body.detail : "حصل خطأ (" + res.status + ").", "error");
   } catch (e) {

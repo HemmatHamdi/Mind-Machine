@@ -204,3 +204,4 @@ body.chat-mode{height:100vh;height:100dvh;overflow:hidden;display:flex;flex-dire
 @keyframes caret{50%{opacity:0}}
 .fade-in{animation:fadeIn .35s ease-out}
 @keyframes fadeIn{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+.degraded-note{margin:6px 4px 0;font-size:.78rem;color:#8a4b00;background:var(--warn);border-radius:10px;padding:.35rem .7rem}
