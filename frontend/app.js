@@ -33,7 +33,8 @@ TABS.forEach((t, i) => {
 /* ======================= Interests quiz ======================= */
 let items = [], scale = {}, types = {}, pathways = null, pathwayRules = null;
 const answers = {};
-let idx = 0, current = null, previous = null, advancing = null;
+const skipped = new Set();
+let idx = 0, current = null, previous = null, scoring = false;
 
 function show(id) {
   ["intro", "quiz", "result"].forEach((s) => ($(s).hidden = s !== id));
@@ -43,6 +44,8 @@ function show(id) {
 
 function renderQ() {
   const item = items[idx];
+  $("quiz-status").textContent = "";
+  $("quiz-confirm").hidden = true;
   $("count").textContent = `سؤال ${idx + 1} من ${items.length}`;
   $("bar").style.width = (idx / items.length) * 100 + "%";
   $("q").textContent = `${idx + 1}. تحب إنك ${item.ar}`;
@@ -57,57 +60,85 @@ function renderQ() {
     inp.onchange = () => {
       answers[item.id] = Number(val);
       box.querySelectorAll(".choice").forEach((c) => c.classList.toggle("on", c.firstChild.checked));
-      clearTimeout(advancing);
-      advancing = setTimeout(next, 220); // auto-advance after a choice
+      skipped.delete(item.id);
+      $("quiz-next").disabled = false;
+      $("quiz-confirm").hidden = true;
     };
     lab.append(inp, el("span", "dot"), el("span", "", label));
     box.append(lab);
   });
   $("prev").disabled = idx === 0;
+  $("quiz-next").disabled = answers[item.id] === undefined;
+  $("quiz-next").textContent = idx === items.length - 1 ? "اعرض النتيجة" : "التالي";
   helperSync();
 }
 
 function next() {
-  if (answers[items[idx].id] === undefined) return;
+  if (scoring) return;
   if (idx < items.length - 1) { idx++; renderQ(); $("q").focus(); }
   else finish();
 }
 
-function startQuiz() { idx = 0; show("quiz"); renderQ(); $("q").focus(); }
+function startQuiz() { show("quiz"); renderQ(); $("q").focus(); }
 
-async function finish() {
-  $("bar").style.width = "100%";
-  let result;
+async function finish({ tentative = false } = {}) {
+  if (scoring) return;
+  const status = $("quiz-status");
+  const snapshot = { answers: { ...answers }, skipped: [...skipped] };
+  const count = Object.keys(snapshot.answers).length;
+  const answeredAreas = new Set(items.filter((item) => item.id in snapshot.answers).map((item) => item.type));
+  if (answeredAreas.size < 3) {
+    status.textContent = count
+      ? "محتاج تجاوب في ٣ أنواع مختلفة من الاهتمامات على الأقل. ارجع لأي سؤال تخطّيته وجاوب عليه."
+      : "لسه مجاوبتش على أي سؤال. ارجع وجاوب على شوية أسئلة عشان تشوف اقتراح.";
+    return;
+  }
+  if (count < 6 && !tentative) {
+    status.textContent = "عدد الإجابات قليل. تقدر ترجع تكمل أو تشوف نتيجة مبدئية.";
+    $("quiz-confirm").hidden = false;
+    return;
+  }
+  scoring = true;
+  const controls = ["prev", "quiz-next", "quiz-skip", "quiz-pause", "quiz-confirm", "edit", "undo"]
+    .map($).filter((button) => !button.disabled);
+  controls.forEach((button) => { button.disabled = true; });
+  $("choices").querySelectorAll("input").forEach((input) => { input.disabled = true; });
+  status.textContent = "بنحسب النتيجة…";
   try {
     const res = await fetch("/riasec/score", {
       method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ answers }),
+      body: JSON.stringify(snapshot),
     });
     if (!res.ok) throw new Error(res.status);
-    result = await res.json();
-  } catch (e) {
-    $("count").textContent = "حصل خطأ في حساب النتيجة. جاوب على آخر سؤال تاني عشان نحاول.";
-    return;
+    const result = await res.json();
+    previous = current;
+    current = { ...snapshot, result, chosenPath: current?.chosenPath || "" };
+    saveProfile();
+    renderResult();
+    setupFeedback();
+    $("undo").hidden = !previous;
+    show("result");
+    status.textContent = "";
+    $("result-status").textContent = "النتيجة اتحدّثت.";
+    $("r-head").focus();
+  } catch {
+    status.textContent = "مقدرناش نحسب النتيجة. إجاباتك موجودة، حاول تاني.";
+    $("quiz-confirm").hidden = false;
+  } finally {
+    scoring = false;
+    controls.forEach((button) => { button.disabled = false; });
+    $("choices").querySelectorAll("input").forEach((input) => { input.disabled = false; });
   }
-  previous = current;
-  current = { result, answers: { ...answers } };
-  saveProfile({});
-  renderResult();
-  setupFeedback();
-  $("undo").hidden = !previous;
-  show("result");
 }
 
 // The latest quiz result is kept on this device so the chat can personalise its replies.
 const PROFILE_KEY = "masari_profile_v1";
-function saveProfile(extra) {
+function saveProfile() {
   const r = current.result;
-  const old = store.get(PROFILE_KEY, {}) || {};
   store.set(PROFILE_KEY, {
     interests: r.ranking.slice(0, 3).map((t) => types[t]),
     suggested_paths: r.holland_suggestion.nearest,
-    chosen_path: old.chosen_path || "",
-    ...extra,
+    chosen_path: current.chosenPath,
   });
 }
 
@@ -124,7 +155,8 @@ function pathRow(name, value, first) {
 }
 
 function renderResult() {
-  const s = current.result.holland_suggestion;
+  const result = current.result;
+  const s = result.holland_suggestion;
   const head = $("r-head");
   head.replaceChildren(
     el("p", "", s.close ? "المسارات المقترحة ليك (متقاربين):" : "المسار المقترح ليك:"),
@@ -136,6 +168,9 @@ function renderResult() {
     .forEach(([n, v], k) => rp.append(pathRow(n, v, k === 0)));
   let note = "ده اقتراح من نظرية عامة (Holland)، مش قاعدة رسمية ولا متحقق منها في مصر. لو غيّرت إجاباتك النتيجة ممكن تتغير.";
   if (current.result.tie_broken_by_fixed_order) note += " فيه تعادل في بعض الدرجات، فالترتيب بينهم بالترتيب الثابت RIASEC.";
+  const interests = result.ranking.slice(0, 3);
+  note += " أبرز الاهتمامات اللي دخلت في المقارنة: " + interests.map((type) => types[type]).join("، ") + ".";
+  if (result.skipped) note += " نتيجة مبدئية بناءً على " + result.answered + " إجابة. الأسئلة المتخطّية ما دخلتش في الحساب.";
   $("r-note").textContent = note;
 }
 
@@ -175,7 +210,8 @@ function setupFeedback() {
   });
   pills("fb-better", Object.keys(s.scores).filter((p) => p !== topPath), "better");
   pills("fb-choice", CHOICES, "choice", (o) => {
-    saveProfile({ chosen_path: o === CHOICES[4] ? "" : o });
+    current.chosenPath = o === CHOICES[4] ? "" : o;
+    saveProfile();
     const box = $("fb-compare");
     box.hidden = o === CHOICES[4] || !pathways;
     const r = current.result;
@@ -187,8 +223,8 @@ function setupFeedback() {
 
 const FB_KEY = "masari_feedback_v1";
 const feedbackUrl = () => (typeof MASARI_CONFIG !== "undefined" && MASARI_CONFIG.FEEDBACK_URL) || "";
-function readSaved() { try { return JSON.parse(localStorage.getItem(FB_KEY) || "[]"); } catch (e) { return []; } }
-function writeSaved(list) { try { localStorage.setItem(FB_KEY, JSON.stringify(list)); } catch (e) { /* storage blocked */ } }
+function readSaved() { if (privateMode) return []; try { return JSON.parse(localStorage.getItem(FB_KEY) || "[]"); } catch (e) { return []; } }
+function writeSaved(list) { if (privateMode) return; try { localStorage.setItem(FB_KEY, JSON.stringify(list)); } catch (e) { /* storage blocked */ } }
 
 async function flushFeedback() {
   const url = feedbackUrl();
@@ -211,6 +247,10 @@ function sendFeedback() {
     v: 1, rid, a: items.map((i) => current.answers[i.id]), code: current.result.code,
     nearest: s.nearest.join(" / "), top: topPath, fit: fb.fit, better: fb.better, choice: fb.choice,
   });
+  if (privateMode) {
+    st.textContent = "التعليق مش بيتحفظ في جلسة الجهاز المشترك.";
+    return;
+  }
   writeSaved([...readSaved(), { rid, body, sent: false }]);
   $("fb-send").disabled = true;
   st.style.color = "";
@@ -219,14 +259,43 @@ function sendFeedback() {
 }
 
 $("start").onclick = startQuiz;
-$("prev").onclick = () => { clearTimeout(advancing); if (idx > 0) { idx--; renderQ(); } };
-$("edit").onclick = startQuiz;
+const comparisonDialog = $("comparison-dialog");
+$("intro-sources").onclick = () => {
+  comparisonDialog.showModal();
+  $("comparison-close").focus();
+};
+$("comparison-close").onclick = () => comparisonDialog.close();
+comparisonDialog.addEventListener("close", () => $("intro-sources").focus());
+comparisonDialog.addEventListener("click", (event) => {
+  if (event.target === comparisonDialog) comparisonDialog.close();
+});
+$("prev").onclick = () => { if (idx > 0) { idx--; renderQ(); $("q").focus(); } };
+$("quiz-next").onclick = next;
+$("quiz-skip").onclick = () => {
+  const id = items[idx].id;
+  delete answers[id];
+  skipped.add(id);
+  renderQ();
+  next();
+};
+$("quiz-pause").onclick = () => {
+  show("intro");
+  $("start").textContent = "كمّل اختبار الاهتمامات";
+  $("start").focus();
+};
+$("quiz-confirm").onclick = () => finish({ tentative: true });
+$("edit").onclick = () => { idx = 0; startQuiz(); };
 $("undo").onclick = () => {
   if (!previous) return;
   Object.keys(answers).forEach((k) => delete answers[k]);
   Object.assign(answers, previous.answers);
+  skipped.clear();
+  previous.skipped.forEach((id) => skipped.add(id));
   current = previous; previous = null;
+  saveProfile();
   renderResult(); setupFeedback();
+  $("result-status").textContent = "رجّعنا الإجابات والنتيجة السابقة.";
+  $("edit").focus();
   $("undo").hidden = true;
 };
 $("fb-send").onclick = sendFeedback;
@@ -240,10 +309,13 @@ const HISTORY_SENT = 8;
    Nothing here is ever deleted by the app. "New chat" only starts a fresh conversation;
    older chats stay saved and are sent to the model as long-term memory. */
 const DB_KEY = "masari_chats_v2", OLD_KEY = "masari_chat_v1";
+const PRIVATE_KEY = "masari_shared_device";
+const privateMode = sessionStorage.getItem(PRIVATE_KEY) === "1";
+const privateValues = new Map();
 const MAX_SESSIONS = 50, MAX_SAVED = 80, MEMORY_SENT = 14;
 const store = {
-  get(k, d) { try { const v = JSON.parse(localStorage.getItem(k)); return v ?? d; } catch (e) { return d; } },
-  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* storage full or blocked */ } },
+  get(k, d) { if (privateMode) return privateValues.get(k) ?? d; try { const v = JSON.parse(localStorage.getItem(k)); return v ?? d; } catch (e) { return d; } },
+  set(k, v) { if (privateMode) { privateValues.set(k, v); return; } try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* storage full or blocked */ } },
 };
 const newSession = () => ({ id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
                             started: Date.now(), updated: Date.now(), messages: [] });
@@ -272,7 +344,7 @@ function saveChat() {
   // Only very old, empty-handed overflow is trimmed; the newest MAX_SESSIONS chats are kept.
   db.sessions = db.sessions.filter((s) => s.messages.length || s.id === saved.id).slice(-MAX_SESSIONS);
   store.set(DB_KEY, db);
-  $("chat-tools").hidden = false;
+  $("new-chat").hidden = false;
 }
 
 // Earlier turns of THIS chat, so the bot follows the conversation.
@@ -301,8 +373,7 @@ function addDivider(text) {
 }
 
 function restoreChat() {
-  const hasHistory = mainSessions().some((s) => s.messages.length);
-  $("chat-tools").hidden = !hasHistory;
+  $("new-chat").hidden = !saved.messages.length;
   if (!saved.messages.length) return;
   const when = new Date(saved.updated).toLocaleDateString("ar-EG", { day: "numeric", month: "long" });
   addDivider("آخر محادثة · " + when);
@@ -324,6 +395,10 @@ function newChat() {
   }
   log.querySelectorAll(".msg, .divider").forEach((n) => n.remove());
   $("chat-empty").hidden = false;
+  $("new-chat").hidden = true;
+  msg.value = "";
+  $("chat-status").textContent = "";
+  autosize();
   msg.focus();
 }
 
@@ -442,8 +517,10 @@ async function ask(text) {
   text = text.trim();
   if (!text || busy) return;
   busy = true;
-  msg.value = ""; autosize();
-  addMessage("user", text);
+  $("chat-status").textContent = "بنبعت سؤالك…";
+  autosize();
+  const submittedDraft = msg.value.trim() === text ? msg.value : "";
+  const userRow = addMessage("user", text).closest(".msg");
   const wait = addMessage("bot", undefined, "pending");
   const stopThinking = startThinking(wait, CHAT_STEPS);
   const row = wait.closest(".msg");
@@ -456,6 +533,8 @@ async function ask(text) {
     const seconds = stopThinking();
     row.remove();
     if (res.ok) {
+      if (msg.value === submittedDraft) msg.value = "";
+      $("chat-status").textContent = "الرد وصل.";
       const sources = body.sources || [];
       saved.messages.push({ role: "user", text }, { role: "bot", text: body.reply, sources, think: Math.round(seconds) });
       saveChat();
@@ -477,7 +556,13 @@ async function ask(text) {
     row.remove();
     addMessage("bot", "مقدرتش أوصل للسيرفر. اتأكد إنه شغال وحاول تاني.", "error");
   } finally {
-    busy = false; autosize(); msg.focus();
+    if ($("chat-status").textContent === "بنبعت سؤالك…") {
+      userRow.remove();
+      if (!msg.value.trim()) msg.value = text;
+      $("chat-status").textContent = "الرسالة ما اتبعتتش. تقدر تعدّلها أو تدوس إرسال وتحاول تاني.";
+    }
+    busy = false; autosize();
+    if (currentTab() === "chat") msg.focus();
   }
 }
 
@@ -627,11 +712,13 @@ function hpAutosize() {
 async function helperAsk(text) {
   text = text.trim();
   if (!text || hpBusy) return;
-  hpBusy = true; hpMsg.value = ""; hpAutosize();
+  hpBusy = true; hpAutosize();
+  const submittedDraft = hpMsg.value.trim() === text ? hpMsg.value : "";
+  let delivered = false;
   const ctx = helperContext();
   const qn = ctx.page === "quiz" ? idx + 1 : 0;
   const s = helperSession();
-  hpAdd("user", text, undefined, qn ? `عن سؤال ${qn}` : "");
+  const userRow = hpAdd("user", text, undefined, qn ? `عن سؤال ${qn}` : "");
   const wait = hpAdd("bot", undefined, "pending");
   const stopThinking = startThinking(wait, ctx.page === "sources"
     ? ["بقرأ المصادر…", "بشوف حالة كل مصدر…", "بكتب الرد…"]
@@ -650,6 +737,8 @@ async function helperAsk(text) {
     stopThinking();
     wait.closest(".hp-msg").remove();
     if (res.ok) {
+      delivered = true;
+      if (hpMsg.value === submittedDraft) hpMsg.value = "";
       s.messages.push({ role: "user", text, q: qn || undefined }, { role: "bot", text: body.reply });
       s.messages = s.messages.slice(-MAX_SAVED);
       s.updated = Date.now();
@@ -664,6 +753,10 @@ async function helperAsk(text) {
     wait.closest(".hp-msg").remove();
     hpAdd("bot", "مقدرتش أوصل للسيرفر. اتأكد إنه شغال وحاول تاني.", "error");
   } finally {
+    if (!delivered) {
+      userRow.remove();
+      if (!hpMsg.value.trim()) hpMsg.value = text;
+    }
     hpBusy = false; hpAutosize(); if (hpOpen) hpMsg.focus();
   }
 }
@@ -678,12 +771,86 @@ $("hp-form").onsubmit = (e) => { e.preventDefault(); helperAsk(hpMsg.value); };
 helperSession().messages.forEach((m) =>
   hpAdd(m.role === "user" ? "user" : "bot", m.text, undefined, m.role === "user" && m.q ? `عن سؤال ${m.q}` : ""));
 
+const sharedDevice = $("shared-device");
+sharedDevice.checked = privateMode;
+sharedDevice.onchange = () => {
+  sharedDevice.checked = privateMode;
+  if (busy || hpBusy || scoring) {
+    $("chat-status").textContent = "استنى الطلب الحالي يخلص الأول.";
+    return;
+  }
+  if (privateMode && !confirm("إنهاء الجلسة المؤقتة والرجوع للمحادثات المحفوظة على الجهاز؟")) return;
+  sessionStorage.setItem(PRIVATE_KEY, privateMode ? "0" : "1");
+  location.reload();
+};
+$("clear-chat").onclick = () => {
+  if (busy || hpBusy || scoring) {
+    $("chat-status").textContent = "استنى الطلب الحالي يخلص الأول.";
+    return;
+  }
+  if (!confirm("تمسح المحادثات ونتيجة الميول والتعليقات المحفوظة في المتصفح ده؟")) return;
+  [DB_KEY, OLD_KEY, PROFILE_KEY, FB_KEY].forEach((key) => localStorage.removeItem(key));
+  location.reload();
+};
+if (privateMode) {
+  document.querySelector(".saved-note").textContent = "جلسة مؤقتة. المحادثات السابقة مش متاحة هنا.";
+}
+
 /* ======================= Data loading ======================= */
 async function loadItems() {
   const data = await (await fetch("/riasec/items")).json();
   items = data.items; scale = data.scale; types = data.types;
   pathways = data.source.pathways; pathwayRules = data.pathway_rules;
   $("source-note").textContent = `أسئلة الاهتمامات: ${data.source.title} (${data.source.license}). ${data.source.translation_note} ${data.source.scope_note}`;
+}
+
+async function loadComparison() {
+  const response = await fetch("/pathways/compare");
+  if (!response.ok) throw new Error(response.status);
+  const { pathways: paths, source } = await response.json();
+  const first = $("compare-first"), second = $("compare-second");
+  for (const path of paths) {
+    first.add(new Option(path.name, path.name));
+    second.add(new Option(path.name, path.name));
+  }
+  second.selectedIndex = 1;
+  $("comparison-controls").hidden = false;
+  $("compare-show").onclick = () => {
+    const output = $("comparison");
+    const status = $("comparison-status");
+    output.replaceChildren();
+    if (first.value === second.value) {
+      status.textContent = "اختار مسارين مختلفين للمقارنة.";
+      return;
+    }
+    const table = el("table", "path-comparison");
+    const headings = table.createTHead().insertRow();
+    for (const label of ["المسار", "تانية ثانوي (اختار مادة)", "تالتة ثانوي (ادرس المادتين)"]) {
+      const header = el("th", "", label);
+      header.scope = "col";
+      headings.append(header);
+    }
+    const tbody = table.createTBody();
+    for (const name of [first.value, second.value]) {
+      const path = paths.find((item) => item.name === name);
+      const row = tbody.insertRow();
+      const header = el("th", "", path.name);
+      header.scope = "row";
+      row.append(header, el("td", "", path.year_two), el("td", "", path.year_three));
+    }
+    const link = el("a", "", "قرار 150 لسنة 2026 في الوقائع المصرية");
+    link.href = source.url;
+    const citation = el("p", "fine", "المصدر المتحقق منه: ");
+    citation.append(link, " · المواد " + source.articles + " · آخر مراجعة " + source.checked_on);
+    output.append(table, citation);
+    status.textContent = "";
+  };
+  const clearComparison = () => {
+    $("comparison").replaceChildren();
+    $("comparison-status").textContent = "";
+  };
+  first.addEventListener("change", clearComparison);
+  second.addEventListener("change", clearComparison);
 }
 
 async function loadSources() {
@@ -706,6 +873,9 @@ async function loadSources() {
 $("start").disabled = true;
 loadItems().then(() => { $("start").disabled = false; })
   .catch(() => { $("start").disabled = false; $("start").onclick = () => location.reload(); $("start").textContent = "مقدرناش نحمّل الأسئلة، دوس هنا وجرّب تاني"; });
+loadComparison().catch(() => {
+  $("comparison-status").textContent = "مقدرناش نحمّل المسارات دلوقتي.";
+});
 loadSources().catch(() => { $("sources").replaceChildren(el("li", "", "مقدرناش نحمّل المصادر دلوقتي.")); });
 openTab(TABS.includes(location.hash.slice(1)) ? location.hash.slice(1) : "interests");
 flushFeedback();

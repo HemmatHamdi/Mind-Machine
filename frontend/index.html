@@ -1,153 +1,368 @@
 <!doctype html>
 <html lang="ar" dir="rtl">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>مساري - Masari</title>
-<link rel="stylesheet" href="/static/style.css?v=28">
-</head>
-<body>
-<header class="top">
-  <div class="top-inner">
-    <div class="brand"><img class="brand-logo" src="/static/logo.svg?v=1" alt="" width="38" height="56"><div><b>مساري</b><small>Masari</small></div></div>
-    <nav class="tabs" role="tablist" aria-label="أقسام مساري">
-      <button class="tab" role="tab" id="tab-interests" aria-controls="panel-interests" aria-selected="true">اهتماماتك</button>
-      <button class="tab" role="tab" id="tab-chat" aria-controls="panel-chat" aria-selected="false" tabindex="-1">اسأل مساري</button>
-      <button class="tab" role="tab" id="tab-sources" aria-controls="panel-sources" aria-selected="false" tabindex="-1">المصادر</button>
-    </nav>
-  </div>
-</header>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>مساري - Masari</title>
+    <link rel="stylesheet" href="/static/style.css?v=30" />
+  </head>
+  <body>
+    <header class="top">
+      <div class="top-inner">
+        <div class="brand">
+          <img
+            class="brand-logo"
+            src="/static/logo.svg?v=1"
+            alt=""
+            width="38"
+            height="56"
+          />
+          <div><b>مساري</b><small>Masari</small></div>
+        </div>
+        <nav class="tabs" role="tablist" aria-label="أقسام مساري">
+          <button
+            class="tab"
+            role="tab"
+            id="tab-interests"
+            aria-controls="panel-interests"
+            aria-selected="true"
+          >
+            اهتماماتك
+          </button>
+          <button
+            class="tab"
+            role="tab"
+            id="tab-chat"
+            aria-controls="panel-chat"
+            aria-selected="false"
+            tabindex="-1"
+          >
+            اسأل مساري
+          </button>
+          <button
+            class="tab"
+            role="tab"
+            id="tab-sources"
+            aria-controls="panel-sources"
+            aria-selected="false"
+            tabindex="-1"
+          >
+            المصادر
+          </button>
+        </nav>
+      </div>
+    </header>
 
-<!-- ============ اهتماماتك ============ -->
-<main id="panel-interests" class="panel" role="tabpanel" aria-labelledby="tab-interests">
-  <section id="intro" class="card hero">
-    <h1>اكتشف اهتماماتك وشوف المسارات القريبة منها</h1>
-    <p class="lead">١٨ سؤال بسيط، حوالي ٣ دقايق.</p>
-    <ul class="facts">
-      <li>مفيش إجابة صح وإجابة غلط، اختار اللي يوصفك.</li>
-      <li>الأسئلة بتوصف اهتماماتك بس، ومش بتختارلك مسار.</li>
-      <li>الحساب بقواعد مكتوبة، مش بذكاء اصطناعي.</li>
-    </ul>
-    <button class="btn primary" id="start">ابدأ</button>
-  </section>
+    <!-- ============ اهتماماتك ============ -->
+    <main
+      id="panel-interests"
+      class="panel"
+      role="tabpanel"
+      aria-labelledby="tab-interests"
+    >
+      <section id="intro" class="card hero">
+        <h1>اكتشف اهتماماتك وشوف المسارات القريبة منها</h1>
+        <p class="lead">١٨ سؤال بسيط، حوالي ٣ دقايق.</p>
+        <ul class="facts">
+          <li>مفيش إجابة صح وإجابة غلط، اختار اللي يوصفك.</li>
+          <li>الأسئلة بتوصف اهتماماتك بس، ومش بتختارلك مسار.</li>
+          <li>الحساب بقواعد مكتوبة، مش بذكاء اصطناعي.</li>
+        </ul>
+        <!-- <p class="fine">مساري مساعد ذكي بيعرض معلومات من مصادر مراجَعة. درجات الميول بتحسبها قواعد، والقرار النهائي ليك ولأسرتك. الأسئلة والسياق ممكن يتبعتوا لخدمة الذكاء الاصطناعي، فمتكتبش بيانات شخصية.</p> -->
+        <button class="btn primary" id="start">ابدأ</button>
+        <button class="btn ghost" id="intro-sources">استكشف المسارات</button>
+      </section>
 
-  <section id="quiz" class="card" hidden>
-    <div class="progress" aria-hidden="true"><i id="bar"></i></div>
-    <p class="count" id="count" aria-live="polite"></p>
-    <h2 id="q" tabindex="-1"></h2>
-    <div id="choices" class="choices" role="radiogroup" aria-labelledby="q"></div>
-    <div class="nav">
-      <button class="btn ghost" id="prev">السؤال اللي قبله</button>
-    </div>
-  </section>
+      <section id="quiz" class="card" hidden>
+        <div class="progress" aria-hidden="true"><i id="bar"></i></div>
+        <p class="count" id="count" aria-live="polite"></p>
+        <h2 id="q" tabindex="-1"></h2>
+        <div
+          id="choices"
+          class="choices"
+          role="radiogroup"
+          aria-labelledby="q"
+        ></div>
+        <div class="nav">
+          <button class="btn ghost" id="prev">السؤال اللي قبله</button>
+          <button class="btn" id="quiz-next">التالي</button>
+          <button class="btn ghost" id="quiz-skip">تخطّي السؤال</button>
+          <button class="btn ghost" id="quiz-pause">وقّف مؤقتًا</button>
+        </div>
+        <p id="quiz-status" role="status"></p>
+        <button class="btn" id="quiz-confirm" hidden>
+          اعرض النتيجة المبدئية
+        </button>
+      </section>
 
-  <section id="result" hidden>
-    <div class="card" id="r-head"></div>
-    <div class="card">
-      <h2>المسارات المقترحة بالترتيب</h2>
-      <div id="r-paths"></div>
-      <p class="note" id="r-note"></p>
-    </div>
-    <div class="card actions">
-      <button class="btn" id="edit">عدّل إجاباتك</button>
-      <button class="btn ghost" id="undo" hidden>ارجع للنتيجة اللي قبل التعديل</button>
-    </div>
-    <div class="card" id="feedback">
-      <h2>رأيك يهمنا (اختياري)</h2>
-      <p class="fine">لو دوست "إرسال رأيي"، بنسجل إجاباتك على الأسئلة الـ١٨ ورأيك بدون أي اسم أو إيميل.</p>
-      <fieldset><legend id="fb-q1">المسار الأول عندنا هو الأقرب لك؟</legend><div class="pills" id="fb-fit"></div></fieldset>
-      <fieldset id="fb-better-box" hidden><legend>أنهي مسار كان أحسن؟</legend><div class="pills" id="fb-better"></div></fieldset>
-      <fieldset><legend>اختيارك الحقيقي أو اللي مايل له (لو عايز تقول)</legend><div class="pills" id="fb-choice"></div></fieldset>
-      <p class="fine" id="fb-compare" hidden></p>
-      <button class="btn primary" id="fb-send">إرسال رأيي</button>
-      <p class="status" id="fb-status" role="status" aria-live="polite"></p>
-    </div>
-  </section>
-  <footer>مشروع Mind &amp; Machine</footer>
-</main>
+      <section id="result" hidden>
+        <div class="card" id="r-head" tabindex="-1"></div>
+        <div class="card">
+          <h2>المسارات المقترحة بالترتيب</h2>
+          <div id="r-paths"></div>
+          <p class="note" id="r-note"></p>
+        </div>
+        <div class="card actions">
+          <p id="result-status" role="status"></p>
+          <button class="btn" id="edit">عدّل إجاباتك</button>
+          <button class="btn ghost" id="undo" hidden>
+            ارجع للنتيجة اللي قبل التعديل
+          </button>
+        </div>
+        <div class="card" id="feedback">
+          <h2>رأيك يهمنا (اختياري)</h2>
+          <p class="fine">
+            لو دوست "إرسال رأيي"، بنسجل إجاباتك على الأسئلة الـ١٨ ورأيك بدون أي
+            اسم أو إيميل.
+          </p>
+          <fieldset>
+            <legend id="fb-q1">المسار الأول عندنا هو الأقرب لك؟</legend>
+            <div class="pills" id="fb-fit"></div>
+          </fieldset>
+          <fieldset id="fb-better-box" hidden>
+            <legend>أنهي مسار كان أحسن؟</legend>
+            <div class="pills" id="fb-better"></div>
+          </fieldset>
+          <fieldset>
+            <legend>اختيارك الحقيقي أو اللي مايل له (لو عايز تقول)</legend>
+            <div class="pills" id="fb-choice"></div>
+          </fieldset>
+          <p class="fine" id="fb-compare" hidden></p>
+          <button class="btn primary" id="fb-send">إرسال رأيي</button>
+          <p class="status" id="fb-status" role="status" aria-live="polite"></p>
+        </div>
+      </section>
+      <footer>مشروع Mind &amp; Machine</footer>
+    </main>
 
-<!-- ============ الشات ============ -->
-<main id="panel-chat" class="panel chat" role="tabpanel" aria-labelledby="tab-chat" hidden>
-  <div class="chat-scroll" id="chat-scroll">
-    <div class="chat-inner" id="chat-log" aria-live="polite">
-      <div class="empty" id="chat-empty">
-        <img class="hero-logo" src="/static/logo.svg?v=1" alt="" width="96" height="140">
-        <h1>تحب تسأل عن إيه النهارده؟</h1>
-        <p class="lead">اسأل عن نظام البكالوريا المصرية والمسارات والمواد. الإجابات من مصادر مراجَعة ومعاها روابطها.</p>
-        <div class="suggestions" id="suggestions">
-          <button class="sugg">إيه هي مسارات البكالوريا؟</button>
-          <button class="sugg">مواد مسار الهندسة وعلوم الحاسب</button>
-          <button class="sugg">إيه الفرق بين البكالوريا والثانوية العامة؟</button>
-          <button class="sugg">متى لقاءات المرشد التعليمي؟</button>
+    <!-- ============ الشات ============ -->
+    <main
+      id="panel-chat"
+      class="panel chat"
+      role="tabpanel"
+      aria-labelledby="tab-chat"
+      hidden
+    >
+      <div class="chat-scroll" id="chat-scroll">
+        <div class="chat-inner" id="chat-log" aria-live="polite">
+          <div class="empty" id="chat-empty">
+            <img
+              class="hero-logo"
+              src="/static/logo.svg?v=1"
+              alt=""
+              width="96"
+              height="140"
+            />
+            <h1>تحب تسأل عن إيه النهارده؟</h1>
+            <p class="lead">
+              اسأل عن نظام البكالوريا المصرية والمسارات والمواد. الإجابات من
+              مصادر مراجَعة ومعاها روابطها.
+            </p>
+            <div class="suggestions" id="suggestions">
+              <button class="sugg">إيه هي مسارات البكالوريا؟</button>
+              <button class="sugg">مواد مسار الهندسة وعلوم الحاسب</button>
+              <button class="sugg">
+                إيه الفرق بين البكالوريا والثانوية العامة؟
+              </button>
+              <button class="sugg">متى لقاءات المرشد التعليمي؟</button>
+            </div>
+          </div>
         </div>
       </div>
-    </div>
-  </div>
-  <div class="composer-wrap">
-    <div class="chat-tools" id="chat-tools" hidden>
-      <span class="saved-note">🔒 محادثاتك محفوظة على جهازك بس، ومساري فاكرها</span>
-      <button type="button" id="new-chat" class="mini">＋ محادثة جديدة</button>
-    </div>
-    <form class="composer" id="composer">
-      <label for="msg" class="sr-only">سؤالك</label>
-      <textarea id="msg" rows="1" maxlength="4000" dir="auto" placeholder="اكتب سؤالك هنا..."></textarea>
-      <button type="submit" id="send" class="send" aria-label="إرسال" disabled>
-        <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
-      </button>
-    </form>
-    <p class="disclaimer">مساري ممكن يغلط. راجع المعلومة مع المدرسة أو المرشد. متكتبش بيانات شخصية.</p>
-  </div>
-</main>
+      <div class="composer-wrap">
+        <div class="chat-tools" id="chat-tools">
+          <label
+            ><input type="checkbox" id="shared-device" /> جهاز مشترك (جلسة
+            مؤقتة)</label
+          >
+          <button type="button" id="clear-chat" class="mini">
+            امسح البيانات المحفوظة
+          </button>
+          <span class="saved-note"
+            >🔒 محادثاتك محفوظة على جهازك بس، ومساري فاكرها</span
+          >
+          <button type="button" id="new-chat" class="mini">
+            ＋ محادثة جديدة
+          </button>
+        </div>
+        <form class="composer" id="composer">
+          <label for="msg" class="sr-only">سؤالك</label>
+          <textarea
+            id="msg"
+            rows="1"
+            maxlength="4000"
+            dir="auto"
+            placeholder="اكتب سؤالك هنا..."
+          ></textarea>
+          <button
+            type="submit"
+            id="send"
+            class="send"
+            aria-label="إرسال"
+            disabled
+          >
+            <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+              <path
+                d="M12 19V5M5 12l7-7 7 7"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2.4"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              />
+            </svg>
+          </button>
+        </form>
+        <p id="chat-status" role="status"></p>
+        <p class="disclaimer">
+          مساري ممكن يغلط. راجع المعلومة مع المدرسة أو المرشد. متكتبش بيانات
+          شخصية.
+        </p>
+      </div>
+    </main>
 
-<!-- ============ المصادر ============ -->
-<main id="panel-sources" class="panel" role="tabpanel" aria-labelledby="tab-sources" hidden>
-  <section class="card">
-    <h2>مصادر المعلومات ووضع التحقق</h2>
-    <p class="fine" id="source-note"></p>
-    <ul id="sources" class="sources"></ul>
-    <details><summary>مصادر مواد المسارات وحدود التحقق</summary><pre id="pathway-register" dir="auto"></pre></details>
-  </section>
-</main>
+    <!-- ============ المصادر ============ -->
+    <main
+      id="panel-sources"
+      class="panel"
+      role="tabpanel"
+      aria-labelledby="tab-sources"
+      hidden
+    >
+      <section class="card">
+        <h2>مصادر المعلومات ووضع التحقق</h2>
+        <p class="fine" id="source-note"></p>
 
-<!-- ============ مساعد الأسئلة: كورة طايرة تتسحب في أي حتة ============ -->
-<button type="button" id="helper-fab" class="helper-fab" aria-label="افتح مساعد مساري" aria-expanded="false" aria-controls="helper-panel" hidden>
-  <svg viewBox="0 0 64 64" width="36" height="36" aria-hidden="true">
-    <line x1="32" y1="9" x2="32" y2="16" stroke="#fff" stroke-width="3" stroke-linecap="round"/>
-    <circle cx="32" cy="7.5" r="3.6" fill="#6fa8ff"/>
-    <rect x="7" y="27" width="5" height="12" rx="2.5" fill="#fff"/>
-    <rect x="52" y="27" width="5" height="12" rx="2.5" fill="#fff"/>
-    <rect x="12" y="16" width="40" height="33" rx="12" fill="#fff"/>
-    <rect x="18" y="23" width="28" height="17" rx="8.5" fill="#14213d"/>
-    <circle cx="26" cy="31.5" r="3.4" fill="#6fa8ff"/>
-    <circle cx="38" cy="31.5" r="3.4" fill="#6fa8ff"/>
-    <path d="M25 54q7 5 14 0" stroke="#fff" stroke-width="3" fill="none" stroke-linecap="round"/>
-  </svg>
-</button>
-<section id="helper-panel" class="helper-panel" role="dialog" aria-labelledby="hp-title" hidden>
-  <header class="hp-head">
-    <img src="/static/logo-avatar.svg?v=3" alt="" class="hp-logo">
-    <div class="hp-titles"><b id="hp-title">مساعد مساري</b><small id="hp-sub">بيساعدك تفهم الأسئلة</small></div>
-    <button type="button" id="hp-close" class="hp-close" aria-label="قفل المساعد">✕</button>
-  </header>
-  <div class="hp-log" id="hp-log" aria-live="polite">
-    <div class="hp-empty" id="hp-empty">
-      <p><b>أهلًا 👋 أنا مساعدك في الأسئلة.</b></p>
-      <p>لو في سؤال مش واضح، اسألني وأنا أشرحهولك وأديك مثال. وافتكر: جاوب بصراحة عن اللي بتحبه فعلًا، عشان النتيجة تفيدك.</p>
-    </div>
-  </div>
-  <div class="hp-chips" id="hp-chips"></div>
-  <form class="hp-composer" id="hp-form">
-    <label for="hp-msg" class="sr-only">سؤالك للمساعد</label>
-    <textarea id="hp-msg" rows="1" maxlength="1000" dir="auto" placeholder="اسأل عن السؤال..."></textarea>
-    <button type="submit" id="hp-send" class="send" aria-label="إرسال" disabled>
-      <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        <ul id="sources" class="sources"></ul>
+        <details>
+          <summary>مصادر مواد المسارات وحدود التحقق</summary>
+          <pre id="pathway-register" dir="auto"></pre>
+        </details>
+      </section>
+    </main>
+
+    <dialog id="comparison-dialog" aria-labelledby="comparison-heading">
+      <div class="comparison-header">
+        <div>
+          <h2 id="comparison-heading">استكشف المسارات</h2>
+          <p>اختار مسارين وشوف الفرق بين موادهم.</p>
+        </div>
+        <button type="button" class="btn primary" id="comparison-close">
+          إخفاء
+        </button>
+      </div>
+
+      <div id="comparison-controls" hidden>
+        <label for="compare-first">المسار الأول</label>
+        <select id="compare-first"></select>
+        <label for="compare-second">المسار التاني</label>
+        <select id="compare-second"></select>
+        <button class="btn primary" id="compare-show">قارن</button>
+      </div>
+      <p id="comparison-status" role="status"></p>
+      <div id="comparison"></div>
+    </dialog>
+    <!-- ============ مساعد الأسئلة: كورة طايرة تتسحب في أي حتة ============ -->
+    <button
+      type="button"
+      id="helper-fab"
+      class="helper-fab"
+      aria-label="افتح مساعد مساري"
+      aria-expanded="false"
+      aria-controls="helper-panel"
+      hidden
+    >
+      <svg viewBox="0 0 64 64" width="36" height="36" aria-hidden="true">
+        <line
+          x1="32"
+          y1="9"
+          x2="32"
+          y2="16"
+          stroke="#fff"
+          stroke-width="3"
+          stroke-linecap="round"
+        />
+        <circle cx="32" cy="7.5" r="3.6" fill="#6fa8ff" />
+        <rect x="7" y="27" width="5" height="12" rx="2.5" fill="#fff" />
+        <rect x="52" y="27" width="5" height="12" rx="2.5" fill="#fff" />
+        <rect x="12" y="16" width="40" height="33" rx="12" fill="#fff" />
+        <rect x="18" y="23" width="28" height="17" rx="8.5" fill="#14213d" />
+        <circle cx="26" cy="31.5" r="3.4" fill="#6fa8ff" />
+        <circle cx="38" cy="31.5" r="3.4" fill="#6fa8ff" />
+        <path
+          d="M25 54q7 5 14 0"
+          stroke="#fff"
+          stroke-width="3"
+          fill="none"
+          stroke-linecap="round"
+        />
+      </svg>
     </button>
-  </form>
-</section>
+    <section
+      id="helper-panel"
+      class="helper-panel"
+      role="dialog"
+      aria-labelledby="hp-title"
+      hidden
+    >
+      <header class="hp-head">
+        <img src="/static/logo-avatar.svg?v=3" alt="" class="hp-logo" />
+        <div class="hp-titles">
+          <b id="hp-title">مساعد مساري</b
+          ><small id="hp-sub">بيساعدك تفهم الأسئلة</small>
+        </div>
+        <button
+          type="button"
+          id="hp-close"
+          class="hp-close"
+          aria-label="قفل المساعد"
+        >
+          ✕
+        </button>
+      </header>
+      <div class="hp-log" id="hp-log" aria-live="polite">
+        <div class="hp-empty" id="hp-empty">
+          <p><b>أهلًا 👋 أنا مساعدك في الأسئلة.</b></p>
+          <p>
+            لو في سؤال مش واضح، اسألني وأنا أشرحهولك وأديك مثال. وافتكر: جاوب
+            بصراحة عن اللي بتحبه فعلًا، عشان النتيجة تفيدك.
+          </p>
+        </div>
+      </div>
+      <div class="hp-chips" id="hp-chips"></div>
+      <form class="hp-composer" id="hp-form">
+        <label for="hp-msg" class="sr-only">سؤالك للمساعد</label>
+        <textarea
+          id="hp-msg"
+          rows="1"
+          maxlength="1000"
+          dir="auto"
+          placeholder="اسأل عن السؤال..."
+        ></textarea>
+        <button
+          type="submit"
+          id="hp-send"
+          class="send"
+          aria-label="إرسال"
+          disabled
+        >
+          <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
+            <path
+              d="M12 19V5M5 12l7-7 7 7"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2.4"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            />
+          </svg>
+        </button>
+      </form>
+    </section>
 
-<script src="/static/marked.js?v=28"></script>
-<script src="/static/render-reply.js?v=28"></script>
-<script src="/static/config.js?v=28"></script>
-<script src="/static/app.js?v=28"></script>
-</body>
+    <script src="/static/marked.js?v=28"></script>
+    <script src="/static/render-reply.js?v=28"></script>
+    <script src="/static/config.js?v=28"></script>
+    <script src="/static/app.js?v=32"></script>
+  </body>
 </html>

@@ -17,7 +17,7 @@ from pydantic import BaseModel, Field, field_validator
 from fastapi.staticfiles import StaticFiles
 
 from gemini_adapter import GeminiAdapter, GeminiUnavailable
-from guide import (SOURCE_NOTE, SOURCE_REGISTER, local_reply, small_talk_reply,
+from guide import (guide_boundary, subject_comparison, SOURCE_NOTE, SOURCE_REGISTER, local_reply, small_talk_reply,
                    split_shopping_request)
 from reply_format import split_sources
 from knowledge import KnowledgeBase, NO_EVIDENCE_REPLY, cited_reply
@@ -92,6 +92,8 @@ STATIC_DIR = Path(__file__).parent.parent / "frontend"
 
 class ScoreRequest(BaseModel):
     answers: dict[str, int] = Field(default_factory=dict, max_length=len(ITEMS))
+    skipped: list[str] = Field(default_factory=list, max_length=len(ITEMS))
+    priority: str | None = Field(default=None, max_length=1)
 
 
 def create_app(
@@ -171,6 +173,9 @@ def create_app(
         question, notice = split_shopping_request(request.message)
         if not question:
             return {"reply": notice, "sources": []}
+        boundary = guide_boundary(question)
+        if boundary:
+            return {"reply": boundary, "sources": [], "degraded": False}
         if request.mode == "quiz_helper":
             return await helper_reply(request, question)
         reply = local_reply(question)
@@ -270,11 +275,15 @@ def create_app(
     async def riasec_score(request: ScoreRequest) -> dict:
         """Documented rules, no model. Same answers always give the same result."""
         try:
-            result = score(request.answers)
+            result = score(request.answers, skipped=request.skipped, priority=request.priority)
             result["holland_suggestion"] = suggest(result["ranking"])
             return result
         except ValueError as error:
             raise HTTPException(status_code=422, detail=str(error)) from error
+
+    @app.get("/pathways/compare")
+    async def compare_pathways() -> dict:
+        return subject_comparison()
 
     @app.get("/sources")
     async def sources() -> dict:
