@@ -11,25 +11,73 @@ from guide import SOURCE_LINKS, pathway_evidence
 
 KNOWLEDGE_PATH = Path(__file__).with_name("data") / "knowledge.json"
 NO_EVIDENCE_REPLY = (
-    "مش عندي مصدر رسمي متحقق منه يجاوب السؤال ده حاليًا، ومش هخمن. "
-    "راجع المرشد التعليمي في مدرستك أو موقع وزارة التربية والتعليم: "
+    "سؤال حلو، بس للأسف مش عندي مصدر رسمي متحقق منه يجاوبه دلوقتي، "
+    "ومش عايز أخمّن وأقولك معلومة غلط. "
+    "الأفضل تسأل المرشد التعليمي في مدرستك أو تراجع موقع وزارة التربية والتعليم: "
     "https://moe.gov.eg/"
 )
 STOP_WORDS = set(
     "ما ماذا هي هو هل في من عن على الي لي انا ايه اي ازاي ممكن عايز "
-    "عاوز اريد اعرف البكالوريا المصريه المصرية نظام اشرح ليه كم".split()
+    "عاوز اريد اعرف البكالوريا المصريه المصرية نظام اشرح ليه كم "
+    # Egyptian colloquial fillers that carry no topic.
+    "ينفع اقدر لو انت انتي معايا عندي عادي بعدين يعني طيب بقى كده ده دي دا اللي "
+    "عشان علشان ولا او بس كمان برضه برضو احنا هو هي بتاع بتاعت حد حاجه ازاي قولي "
+    "عاوزه عايزه محتاج نفسي ياريت لازم كام عدد بكالوريا مصريه".split()
 )
+_ARABIC_FOLD = str.maketrans({"ى": "ي", "ة": "ه", "أ": "ا", "إ": "ا", "آ": "ا", "ٱ": "ا", "ؤ": "و", "ئ": "ي"})
+
+
+def _stem(word: str) -> str:
+    """Light, consistent prefix stripping so "الأعمال", "والاعمال", "اعمال" all match."""
+    for prefix in ("وبال", "وال", "بال", "فال", "كال", "لل", "ال"):
+        if word.startswith(prefix) and len(word) - len(prefix) >= 2:
+            word = word[len(prefix):]
+            break
+    if word[:1] in {"و", "ب"} and len(word) >= 5:
+        word = word[1:]
+    return word
 
 
 def tokens(text: str) -> list[str]:
     text = "".join(
-        char for char in unicodedata.normalize("NFKD", text.lower())
-        if not unicodedata.combining(char) and char != "ـ"
-    ).translate(str.maketrans({"ى": "ي", "ة": "ه"}))
-    return [
-        word for word in re.findall(r"[^\W_]+", text)
-        if len(word) > 1 and word not in STOP_WORDS
-    ]
+        char for char in unicodedata.normalize("NFKC", text.lower())
+        if not unicodedata.combining(char) and char != "ـ" and not "ً" <= char <= "ٟ"
+    ).translate(_ARABIC_FOLD)
+    words = [w for w in re.findall(r"[^\W_]+", text) if len(w) > 1 and w not in STOP_WORDS]
+    return [s for s in (_stem(w) for w in words) if len(s) > 1 and s not in STOP_WORDS]
+
+
+# Colloquial words → the vocabulary used in the reviewed passages (stemmed forms).
+SYNONYMS = {
+    "تانيه": ["ثاني"], "تاني": ["ثاني"], "تالته": ["ثالث"], "تالت": ["ثالث"],
+    "اولى": ["اول"], "اولي": ["اول"],
+    "امتى": ["موعد", "مواعيد"], "امتي": ["موعد", "مواعيد"],
+    "بفلوس": ["رسوم", "مجاني"], "ببلاش": ["مجاني"], "فلوس": ["رسوم", "مجاني"], "بكام": ["رسوم"],
+    "عيت": ["عذر", "مرض"], "تعبت": ["عذر", "مرض"], "مرضت": ["عذر", "مرض"],
+    "سقطت": ["راسب"], "رسبت": ["راسب"], "سقط": ["راسب"],
+    "اغير": ["تغيير"], "غير": ["تغيير"], "احول": ["تحويل", "التحاق"], "حول": ["تحويل"],
+    "سنين": ["سنوات"], "ندرس": ["مواد"], "يدرس": ["مواد"], "هدرس": ["مواد"], "بدرس": ["مواد"],
+    "بيدرسوا": ["مواد"], "هندرس": ["مواد"], "عربي": ["عربيه"], "دين": ["دينيه"], "حصه": ["حصص"],
+    "انجح": ["نجاح"], "اجيب": ["درجه"], "مقالي": ["شكل", "متعدد"], "اختيارات": ["متعدد", "شكل"],
+    "ادبي": ["اداب"], "بيزنس": ["اعمال"], "تجاره": ["اعمال"], "حاسبات": ["حاسب"], "كمبيوتر": ["حاسب"],
+    "برمجه": ["حاسب"], "طب": ["طب", "حياه"], "هندسه": ["هندسه", "حاسب"], "فنون": ["اداب"],
+    "جامعه": ["تنسيق", "جامعي"], "صيدله": ["كليات"], "كليه": ["كليات"],
+    "الاعاب": ["رياضيه"], "العاب": ["رياضيه"], "غياب": ["غياب", "حضور"],
+    "خاصه": ["خاصه"], "ماليه": ["ماليه"], "انجليزي": ["تعريب"],
+}
+
+
+_SYNONYMS = {}
+for _key, _values in SYNONYMS.items():
+    for _k in tokens(_key):
+        _SYNONYMS.setdefault(_k, set()).update(t for v in _values for t in tokens(v))
+
+
+def expand(query: set[str]) -> set[str]:
+    extra = set()
+    for word in query:
+        extra |= _SYNONYMS.get(word, set())
+    return query | extra
 
 
 def _unique_keys(pairs):
@@ -86,14 +134,24 @@ class KnowledgeBase:
                      for path in paths))
 
     def retrieve(self, question: str) -> list[dict]:
-        query = set(tokens(question))
+        original = set(tokens(question))
+        query = expand(original)
         if not self.documents or not query:
             return []
         # A one-word query is too ambiguous for body matching, but an exact
         # curated alias is safe (for example "هل البكالوريا مجانية" -> "مجانية").
         # Require at least two written words so a bare "مجانية" stays unanswered.
-        short_query = len(query) < 2
+        short_query = len(original) < 2
         allow_short_alias = short_query and len(question.split()) >= 2
+        # How many of the user's own words a document covers (directly or via a synonym).
+        variants = {word: {word} | _SYNONYMS.get(word, set()) for word in original}
+        def covered(document) -> int:
+            return sum(bool(v & document.keys()) for v in variants.values())
+
+        def rare(words: set[str]) -> bool:
+            # A one-word curated question ("IGCSE") only counts when that word is specific.
+            return sum(bool(words & (d.keys() | set().union(*al))) for d, al in
+                       zip(self.documents, self.aliases)) <= 2
         average_length = sum(map(lambda doc: sum(doc.values()), self.documents)) / len(
             self.documents
         )
@@ -102,13 +160,17 @@ class KnowledgeBase:
             overlap = query & document.keys()
             if short_query:
                 alias_match = (1.0 if allow_short_alias
-                               and any(query == alias for alias in aliases) else 0.0)
-                body_match = False
+                               and any(original == alias for alias in aliases) else 0.0)
+                body_match = False   # one word is too ambiguous for body matching
             else:
                 # Match one complete intent, never a bag of terms from unrelated aliases.
-                alias_match = max((len(query & a) / len(query | a) for a in aliases
-                                   if len(query & a) >= 2), default=0)
-                body_match = len(overlap) >= max(2, math.ceil(len(query) / 2))
+                # A curated question counts when the user's words cover (almost) all of it,
+                # even if the user added extra words ("ينفع", "انا معايا", ...).
+                alias_match = max((max(len(query & a) / len(query | a), len(query & a) / len(a))
+                                   for a in aliases
+                                   if len(query & a) >= 2 or (len(a) == 1 and a <= query and rare(a))),
+                                  default=0)
+                body_match = covered(document) >= max(2, math.ceil(len(original) / 2))
             if not body_match and alias_match < 0.75:
                 continue
             score = 0.0
@@ -132,6 +194,12 @@ class KnowledgeBase:
 
 def cited_reply(reply: str, passages: list[dict]) -> str:
     by_id = {passage["id"]: passage for passage in passages}
+    # Models sometimes group citations: "[S1, BAC_X]" → "[S1][BAC_X]".
+    reply = re.sub(
+        r"\[([^\[\]\n]+)\]",
+        lambda m: "".join(f"[{part.strip()}]" for part in re.split(r"[,،;]", m.group(1)) if part.strip()),
+        reply,
+    )
     citations = set(re.findall(r"\[([^\[\]\n]+)\]", reply))
     if not citations or not citations <= by_id.keys() or re.search(
         r"https?://|www\.", reply, flags=re.IGNORECASE

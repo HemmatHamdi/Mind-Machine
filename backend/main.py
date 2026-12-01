@@ -4,7 +4,7 @@ import os
 import time
 from collections.abc import Callable
 from pathlib import Path
-from typing import Protocol
+from typing import Annotated, Literal, Protocol
 
 from dotenv import load_dotenv
 from fastapi import Depends, FastAPI, HTTPException
@@ -16,7 +16,9 @@ from pydantic import BaseModel, Field, field_validator
 from fastapi.staticfiles import StaticFiles
 
 from gemini_adapter import GeminiAdapter, GeminiUnavailable
-from guide import SOURCE_REGISTER, local_reply, split_shopping_request
+from guide import (SOURCE_NOTE, SOURCE_REGISTER, local_reply, small_talk_reply,
+                   split_shopping_request)
+from reply_format import split_sources
 from knowledge import KnowledgeBase, NO_EVIDENCE_REPLY, cited_reply
 from security import ChatSecurity
 from pathway_fit import RULES as PATHWAY_RULES, suggest
@@ -31,11 +33,48 @@ AI_UNAVAILABLE_MESSAGE = (
 
 
 class ChatGenerator(Protocol):
-    async def generate(self, message: str) -> str: ...
+    async def generate(self, message: str, history: list[dict] | None = None,
+                       profile: dict | None = None,
+                       memory: list[dict] | None = None) -> str: ...
+
+
+class ChatTurn(BaseModel):
+    role: Literal["user", "assistant"]
+    text: str = Field(max_length=MAX_MESSAGE_LENGTH * 3)
+
+
+ShortText = Annotated[str, Field(max_length=80)]
+
+
+class ChatProfile(BaseModel):
+    """Latest interests-quiz result, kept in the user's browser and sent for personalisation."""
+    interests: list[ShortText] = Field(default_factory=list, max_length=3)
+    suggested_paths: list[ShortText] = Field(default_factory=list, max_length=4)
+    chosen_path: ShortText = ""
+
+
+class MemoryItem(BaseModel):
+    """Something the user asked in an earlier chat on this device (kept in their browser)."""
+    date: str = Field(default="", max_length=20)
+    text: str = Field(max_length=400)
+    reply: str = Field(default="", max_length=400)
+
+
+class HelperContext(BaseModel):
+    """Where the floating helper was opened. Only IDs: the server looks the question up itself."""
+    page: Literal["intro", "quiz", "result", "sources"] = "intro"
+    question_id: str = Field(default="", max_length=20)
 
 
 class ChatRequest(BaseModel):
     message: str = Field(min_length=1, max_length=MAX_MESSAGE_LENGTH)
+    # Optional earlier turns so the model can follow the conversation.
+    history: list[ChatTurn] = Field(default_factory=list, max_length=20)
+    profile: ChatProfile | None = None
+    memory: list[MemoryItem] = Field(default_factory=list, max_length=30)
+    # "quiz_helper" = the small floating assistant on the interests and sources pages.
+    mode: Literal["chat", "quiz_helper"] = "chat"
+    context: HelperContext | None = None
 
     @field_validator("message")
     @classmethod
@@ -66,6 +105,8 @@ def create_app(
     )
     security = ChatSecurity(clock=clock)
     knowledge = knowledge if knowledge is not None else KnowledgeBase.load()
+    notices_by_id = {"S1": SOURCE_NOTE, **{
+        p["id"]: p["source"].get("notice", "") for p in knowledge.passages}}
     offline = os.getenv("MASARI_OFFLINE_DEMO", "").lower() == "true"
     key = (os.getenv("GEMINI_API_KEY") or os.getenv("GOOGLE_API_KEY") or "").strip()
     if (generator is None and not offline and key
@@ -80,7 +121,7 @@ def create_app(
 
     @app.middleware("http")
     async def protect_chat(request, call_next):
-        # Authenticate and reserve a per-user slot before parsing the body,
+        # Reserve a per-client rate-limit slot before parsing the body,
         # including malformed JSON. Never trust a client-supplied user/IP header.
         path = request.scope["path"]
         root_path = request.scope.get("root_path", "").rstrip("/")
@@ -113,22 +154,27 @@ def create_app(
             },
         )
 
-    # Preserve route-level defense in depth and HTTP Basic documentation.
-    # Request state prevents a second password check or quota reservation.
+    # Open access (no login). Route-level dependency is defense in depth;
+    # request state prevents a second quota reservation.
     @app.post(
         "/chat",
-        dependencies=[Depends(security.scheme), Depends(security.check_request)],
+        dependencies=[Depends(security.check_request)],
         responses={
-            401: {"description": "Invalid or missing credentials."},
-            429: {"description": "Per-user request limit reached. See Retry-After."},
+            429: {"description": "Per-client request limit reached. See Retry-After."},
             503: {"description": AI_UNAVAILABLE_MESSAGE},
         },
     )
-    async def chat(request: ChatRequest) -> dict[str, str]:
+    async def chat(request: ChatRequest) -> dict:
+        """Returns {"reply": clean answer text, "sources": [{title, url, host, note, checked_on}]}."""
         question, notice = split_shopping_request(request.message)
         if not question:
-            return {"reply": notice}
+            return {"reply": notice, "sources": []}
+        if request.mode == "quiz_helper":
+            return await helper_reply(request, question)
         reply = local_reply(question)
+        if reply is None and (offline or generator is None):
+            # Without a model, still answer greetings/thanks warmly.
+            reply = small_talk_reply(question)
         if reply is None and offline:
             passages = knowledge.chat_evidence(question)
             if passages:
@@ -141,12 +187,64 @@ def create_app(
             if generator is None:
                 raise HTTPException(status_code=503, detail=AI_UNAVAILABLE_MESSAGE)
             try:
-                reply = await generator.generate(question)
+                reply = await generator.generate(
+                    question, [turn.model_dump() for turn in request.history],
+                    request.profile.model_dump() if request.profile else None,
+                    [item.model_dump() for item in request.memory])
             except GeminiUnavailable as exc:
                 raise HTTPException(status_code=exc.status, detail=exc.detail) from None
             except Exception:
                 raise HTTPException(status_code=503, detail=GeminiUnavailable.detail) from None
-        return {"reply": reply + ("\n\n" + notice if notice else "")}
+        body, sources = split_sources(reply, notices_by_id)
+        return {"reply": body + ("\n\n" + notice if notice else ""), "sources": sources}
+
+    async def helper_reply(request: ChatRequest, question: str) -> dict:
+        """Floating helper: explains quiz questions and the sources list. No retrieval, no links."""
+        ctx = helper_context(request.context)
+        reply = small_talk_reply(question) if generator is None or offline else None
+        if reply is None and (generator is None or offline):
+            reply = offline_helper_reply(ctx)
+        if reply is None:
+            try:
+                reply = await generator.generate(
+                    question, [turn.model_dump() for turn in request.history],
+                    request.profile.model_dump() if request.profile else None,
+                    [item.model_dump() for item in request.memory], helper=ctx)
+            except GeminiUnavailable as exc:
+                raise HTTPException(status_code=exc.status, detail=exc.detail) from None
+            except Exception:
+                raise HTTPException(status_code=503, detail=GeminiUnavailable.detail) from None
+        body, _ = split_sources(reply, notices_by_id)
+        return {"reply": body, "sources": []}
+
+    def helper_context(context: HelperContext | None) -> dict:
+        context = context or HelperContext()
+        ctx: dict = {"page": context.page, "total_questions": len(ITEMS)}
+        for number, item in enumerate(ITEMS, start=1):
+            if item["id"] == context.question_id:
+                ctx["question"] = {"number": number, "ar": "تحب إنك " + item["ar"],
+                                   "en": item["en"], "interest_area": TYPES[item["type"]]}
+        if context.page == "sources":
+            ctx["sources_overview"] = sources_overview()
+        return ctx
+
+    def sources_overview() -> str:
+        lines = [SOURCE_REGISTER, "", "Reviewed passages and their status:"]
+        for p in knowledge.passages:
+            status = "verified (checked against the official text)" if p["source"]["status"] == "verified" \
+                else "reviewed report (secondary/media copy, not the original decree)"
+            lines.append(f"- {p['title']} — {p['source']['title']}: {status}")
+        return "\n".join(lines)[:6000]
+
+    def offline_helper_reply(ctx: dict) -> str:
+        q = ctx.get("question")
+        if q:
+            return (f"السؤال رقم {q['number']} بيسألك: {q['ar']}\n\n"
+                    f"يعني قد إيه النشاط ده بيعجبك لو جربته، حتى لو عمرك ما عملته قبل كده. "
+                    f"السؤال ده بيقيس جانب «{q['interest_area']}» من اهتماماتك.\n\n"
+                    "مفيش إجابة صح وغلط، جاوب بصراحة عن اللي بتحبه فعلًا، مش اللي شايف إنه المفروض.")
+        return ("أنا هنا أساعدك تفهم أسئلة الاهتمامات والمصادر. "
+                "افتح سؤال من الأسئلة واسألني عنه، وجاوب بصراحة عن اللي بتحبه فعلًا.")
 
     @app.get("/riasec/items")
     async def riasec_items() -> dict:

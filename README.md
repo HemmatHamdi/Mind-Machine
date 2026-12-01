@@ -1,121 +1,306 @@
-# Masari — Egyptian Baccalaureate guide
+<div align="center">
 
-## Project Structure
+<img src="docs/assets/logo.png" alt="Masari logo" width="150">
 
-This project is now organized into a professional separation between the **backend**
-(Python/FastAPI) and the **frontend** (static HTML/CSS/JS UI).
+# مساري · Masari
+
+**Your friendly guide to the new Egyptian Baccalaureate (البكالوريا المصرية).**<br>
+Discover your interests, compare the four pathways, and get answers you can trust, with every fact linked to a reviewed source.
+
+![Python](https://img.shields.io/badge/Python-3.12-3a5bd9?logo=python&logoColor=white)
+![FastAPI](https://img.shields.io/badge/FastAPI-0.115+-14213d?logo=fastapi&logoColor=white)
+![Gemini](https://img.shields.io/badge/Gemini-3.5%20Flash--Lite-6fa8ff?logo=googlegemini&logoColor=white)
+![Tests](https://img.shields.io/badge/tests-256%20passing-1f7a4d)
+![Language](https://img.shields.io/badge/UI-Arabic%20(RTL)-3a5bd9)
+
+*Human-Centred AI project · **Mind & Machine** · Final Year, 2026*
+
+</div>
+
+---
+
+## Table of contents
+
+- [Why Masari?](#why-masari)
+- [Screenshots](#screenshots)
+- [Features](#features)
+- [How it works](#how-it-works)
+- [Responsible AI by design](#responsible-ai-by-design)
+- [Quick start](#quick-start)
+- [Configuration](#configuration)
+- [Testing](#testing)
+- [API](#api)
+- [Project structure](#project-structure)
+- [Course deliverables (docs)](#course-deliverables-docs)
+- [Sources and disclaimer](#sources-and-disclaimer)
+
+---
+
+## Why Masari?
+
+In 2025 Egypt introduced the **Egyptian Baccalaureate**, a new, optional secondary-school system in which
+students around 15 years old choose one of four pathways:
+
+| | Pathway |
+|---|---|
+| 🩺 | **الطب وعلوم الحياة** (Medicine & Life Sciences) |
+| 💻 | **الهندسة وعلوم الحاسب** (Engineering & Computer Science) |
+| 📊 | **الأعمال** (Business) |
+| 🎨 | **الآداب والفنون** (Arts & Humanities) |
+
+Rules are new, scattered across decrees and news reports, and often misunderstood. Students and parents need
+**reliable answers in plain Egyptian Arabic**, plus a way to **reflect on their own interests**,
+without an AI that makes the decision for them or invents rules.
+
+Masari is that companion: warm and conversational like ChatGPT, but **grounded only in reviewed sources** and
+designed so the **final choice always stays with the student and their family**.
+
+---
+
+## Screenshots
+
+| Start | One question at a time | Quiz helper (draggable robot) |
+|:---:|:---:|:---:|
+| <img src="docs/screenshots/01-start.jpg" width="300"> | <img src="docs/screenshots/02-question.jpg" width="300"> | <img src="docs/screenshots/03-quiz-helper.jpg" width="300"> |
+
+| Grounded answer + sources | "Thinking" while it works | Friendly, remembers the student |
+|:---:|:---:|:---:|
+| <img src="docs/screenshots/06-chat-answer.jpg" width="300"> | <img src="docs/screenshots/05-chat-thinking.jpg" width="300"> | <img src="docs/screenshots/07-chat-friendly.jpg" width="300"> |
+
+| Result + feedback | Sources and verification status | Mobile |
+|:---:|:---:|:---:|
+| <img src="docs/screenshots/04-result.jpg" width="300"> | <img src="docs/screenshots/08-sources.jpg" width="300"> | <img src="docs/screenshots/09-mobile-chat.jpg" width="150"> |
+
+---
+
+## Features
+
+### 🧭 Interests (اهتماماتك)
+- **18 RIASEC questions** (18REST), shown **one at a time** with a progress bar; the next question opens
+  automatically after an answer.
+- **Rule-based scoring, no AI:** the same answers always give the same result. The result ranks the four
+  pathways using Holland's theory and clearly says it is a starting point for reflection, not a decision.
+- **Edit / undo** answers and an optional **"رأيك يهمنا"** feedback form (anonymous; can be sent to a Google Sheet).
+
+### 💬 Ask Masari (اسأل مساري)
+- A **ChatGPT-style chat** in Egyptian Arabic: greetings, stress, and small talk are welcome.
+- **Every fact is grounded** in reviewed passages. The answer text stays clean, and the **sources appear as a
+  numbered, clickable list under the reply**, each with a short provenance note.
+- Shows **"thinking" steps** while it works, then **types the reply live**, with "فكّر لمدة X ثواني" above it.
+- **Remembers the student on this device:** chats are saved in the browser (`localStorage`), never on the server.
+  "＋ محادثة جديدة" starts a fresh chat **without deleting anything**, and older chats remain the bot's
+  long-term memory.
+- **Personalised:** uses the latest quiz result and adapts its tone to students or parents.
+- Understands **colloquial spelling** (e.g. *"ايه الفرق بين مسار هندسه ومسار اعمال"*).
+
+### 🤖 Quiz helper (the floating robot)
+- A **draggable ball** on the Interests and Sources pages (hidden on the main chat).
+- Tap it to open a mini chat that **explains the current question**, gives an **everyday example** (and a
+  *different* one if asked again), explains why the question matters, and encourages **honest answers**.
+  It **never suggests which option to pick**.
+- On the Sources page it explains **how reliable each source is**.
+- Its conversation is saved with the main chat, so nothing is lost.
+
+### 📚 Sources (المصادر)
+- Every passage with its publisher, review date, and status: **verified** (official Gazette text) or
+  **reviewed report** (media copy, not the original decree).
+
+---
+
+## How it works
+
+```mermaid
+flowchart LR
+    U([Student / parent]) -->|question| FE[Frontend<br/>HTML · CSS · JS]
+    FE -->|POST /chat<br/>message + history + memory + profile| API[FastAPI]
+    API --> L{Local answer?<br/>greeting · subject table · overview}
+    L -- yes --> R
+    L -- no --> RET[Retrieval<br/>BM25 + Arabic normalisation<br/>+ colloquial synonyms]
+    RET -->|reviewed passages| G[Gemini 3.5 Flash-Lite<br/>system prompt]
+    G --> V{Citation check<br/>IDs must exist · no links}
+    V -- invalid --> NE[Safe reply:<br/>no verified source]
+    V -- valid --> R[Split answer / sources]
+    NE --> R
+    R -->|reply + sources| FE
+    FE -->|thinking → live typing| U
+    FE <-->|chats · quiz profile| LS[(Browser localStorage)]
+```
+
+1. **Local answers first.** Greetings, the four pathways, subject tables, and the system overview are answered
+   directly from reviewed data, with no model call.
+2. **Retrieval.** Otherwise the question is matched against **41 reviewed passages** with BM25. Arabic text is
+   normalised (أ/إ/آ → ا, ة → ه, light prefix stripping such as *ال / وال / بال*), and Egyptian colloquial
+   words are mapped to the corpus vocabulary (*تانيه → الثاني، ببلاش → مجاني، عيت → عذر*).
+3. **Generation.** Gemini receives the question, the passages, recent conversation, long-term memory and the
+   quiz profile, under a system prompt that forbids facts without evidence.
+4. **Verification.** Every citation must point to a passage that was actually retrieved, and the model may not
+   output links. If the check fails, the student gets an honest "no verified source" reply instead.
+5. **Presentation.** The backend separates the clean answer from its sources; the UI shows thinking steps,
+   types the reply out, then lists the sources.
+
+---
+
+## Responsible AI by design
+
+| Principle | How Masari applies it |
+|---|---|
+| **Grounded, never guessing** | Facts only from reviewed passages; citation IDs are verified server-side; the prompt forbids "probably / usually" claims. |
+| **Human stays in control** | The quiz is rule-based and transparent; the bot never chooses a pathway or predicts success. |
+| **Honest provenance** | Each source shows whether it is the official text or a media report, plus its review date. |
+| **Privacy** | No accounts and no names. Chats live only in the user's browser. Only the question and short context are sent to the model. |
+| **Safety** | Prompt-injection guard (inputs are data, not instructions), per-client rate limit, server-side lookup of quiz questions by ID. |
+| **Accessibility** | Arabic RTL, keyboard navigation, visible focus, ARIA live regions, and respect for reduced-motion settings. |
+
+---
+
+## Quick start
+
+**Requirements:** Python 3.12+ and (optionally) a free Google AI Studio API key.
+
+### Windows (PowerShell)
+
+```powershell
+git clone https://github.com/HemmatHamdi/Mind-Machine.git
+cd Mind-Machine\backend
+python -m venv .venv
+.\.venv\Scripts\python -m pip install -r requirements.txt
+Copy-Item .env.example .env        # then edit .env (see below)
+.\.venv\Scripts\python -m uvicorn main:app --reload
+```
+
+### macOS / Linux
+
+```bash
+git clone https://github.com/HemmatHamdi/Mind-Machine.git
+cd Mind-Machine/backend
+python -m venv .venv && . .venv/bin/activate
+pip install -r requirements.txt
+cp .env.example .env               # then edit .env (see below)
+uvicorn main:app --reload
+```
+
+Open **<http://127.0.0.1:8000>**. No login is needed.
+
+> **No API key?** The interests quiz, sources, subject tables, and greetings work without one.
+> Set `MASARI_OFFLINE_DEMO=true` to also answer chat questions by quoting the reviewed passages directly.
+
+---
+
+## Configuration
+
+All settings live in `backend/.env` (ignored by git, so **never commit your key**):
+
+| Variable | Default | Purpose |
+|---|---|---|
+| `GEMINI_API_KEY` | (empty) | Your Google AI Studio key |
+| `GEMINI_EXECUTION_APPROVED` | `false` | Set `true` to allow model calls |
+| `GEMINI_FREE_PLAN_CONFIRMED` | `false` | Set `true` after confirming the key's project is on the **free tier** (`false` blocks calls) |
+| `MASARI_OFFLINE_DEMO` | `false` | `true` = answer from local passages without any model |
+| `CHAT_RATE_LIMIT_REQUESTS` | `10` | Chat requests allowed per client… |
+| `CHAT_RATE_LIMIT_WINDOW_SECONDS` | `60` | …per this many seconds |
+
+Optional: to collect the anonymous quiz feedback in a Google Sheet, put your Apps Script web-app URL in
+`frontend/config.js` (`FEEDBACK_URL`).
+
+---
+
+## Testing
+
+```powershell
+cd backend
+python -m pip install -r requirements-dev.txt
+python -m pytest -q
+```
+
+**256 tests** cover the API, rate limiting, the Gemini adapter (fully faked, so no network is used),
+citation checks, source splitting, memory and profile handling, the quiz helper, and RIASEC scoring.
+
+`tests/retrieval_cases.py` holds **50 real-style student questions** (colloquial, misspelled, missing *ال*)
+that must each find the right passage, plus **10 off-topic questions** that must find none. If anyone changes
+retrieval and breaks a case, the tests fail.
+
+---
+
+## API
+
+| Method | Path | Description |
+|---|---|---|
+| `GET` | `/` | The web app |
+| `GET` | `/health` | Health check |
+| `POST` | `/chat` | `{message, history?, memory?, profile?, mode?, context?}` → `{reply, sources[]}` |
+| `GET` | `/riasec/items` | The 18 questions, answer scale, and pathway rules |
+| `POST` | `/riasec/score` | `{answers}` → scores, ranking, and pathway suggestion (no AI) |
+| `GET` | `/sources` | All reviewed passages with provenance |
+| `GET` | `/docs` | Interactive OpenAPI docs |
+
+`mode: "quiz_helper"` with `context: {page, question_id}` powers the floating helper; the server looks the
+question up by its ID.
+
+---
+
+## Project structure
 
 ```
 Mind-Machine/
-  .gitignore
-  README.md                    # This file
-  .env.example                 # Example env (Gemini keys, demo mode)
-  /frontend/                   # --- Frontend (static UI files) ---
-    index.html
-    style.css
-    app.js
-    marked.js
-    render-reply.js
-  /backend/                    # --- Backend (Python package) ---
-    __init__.py                # Makes backend a proper Python package
-    main.py                    # FastAPI entry point (serves /static from ../frontend)
-    config.py                  # Settings/environment loading
-    api/                       # API routes (v1/ versioned)
-      __init__.py
-      v1/                      # Versioned API endpoints
-        __init__.py
-        chat.py                # Chat endpoint logic
-    core/                      # Core functionality
-      __init__.py
-      security.py              # Authentication and request validation
-      exceptions.py            # Custom exceptions
-    models/                    # Pydantic data models
-      __init__.py
-      chat.py                  # Chat request/response models
-    services/                  # Business logic services
-      __init__.py
-      chat_service.py          # Chat orchestration
-      knowledge_service.py     # Knowledge base operations
-    utils/                     # Utilities and helpers
-      __init__.py
-      helpers.py
-    data/                      # Data files (JSON, source records)
-      baccalaureate.json       # Expanded 34-passage corpus (3 sources verified, 7 reviewed)
-      knowledge.json           # Original 7 Maspero FAQ passages
-      pathway_rules.json       # Coordination and transfer rules
-      riasec_source.json       # RIASEC major/source mapping
-    knowledge/                 # Knowledge base logic
-      __init__.py
-      retriever.py             # BM25 retrieval + curated aliases
-      aliases.py               # Curated short-question aliases
-    gemini_adapter.py          # Google-genai adapter (2.34 interactions.create)
-    guide.py                   # Local replies, source register S1–S5, pathway evidence
-    pathway_fit.py             # Pathway-change and track-transition rules
-    tests/                     # Tests package
-      __init__.py
-      test_baccalaureate.py    # 59 retrieval & attribution tests
-      test_gemini_adapter.py # Gemini adapter tests
-      test_knowledge.py        # KnowledgeBase hygiene tests
-      test_main.py             # FastAPI endpoint & /sources tests
-      test_riasec.py           # RIASEC assessment tests
-      test_security.py         # Security/rate-limit tests
-    /data/                     # (alias for backward compatibility; same as backend/data/)
-      baccalaureate.json
-      knowledge.json
-      pathway_rules.json
-      riasec_source.json
-  /docs/                       # Project documentation and research notes
-    /research_notes/           # Arabic decree transcriptions & analysis
-      decree_150_2026.md       # Full Gazette scan transcription (11 articles + 2 tables)
-      decree_150_2026_corpus_map.md  # Passage mapping & dedup log
-      decree_150_2026_signed_page5.jpeg  # Signed page 5 image
-      curriculum.md            # Curriculum research notes
-      guidance.md              # Guidance/admission findings
+├── backend/
+│   ├── main.py              # FastAPI app: routes, chat flow, quiz helper
+│   ├── gemini_adapter.py    # Gemini call, system prompts, history/memory/profile handling
+│   ├── knowledge.py         # Reviewed corpus, Arabic normalisation, BM25 retrieval, citation check
+│   ├── guide.py             # Local answers, subject table, pathway aliases, source register
+│   ├── reply_format.py      # Splits a reply into clean text + structured sources
+│   ├── riasec.py            # 18 RIASEC items and rule-based scoring
+│   ├── pathway_fit.py       # Holland-based pathway suggestion
+│   ├── security.py          # Per-client rate limiting (no login)
+│   ├── data/
+│   │   ├── baccalaureate.json   # Expanded reviewed corpus (Decree 150/2026, laws, Ministry pages)
+│   │   ├── knowledge.json       # Ministry-attributed FAQ summaries
+│   │   ├── pathway_rules.json   # RIASEC → pathway rules
+│   │   ├── riasec_source.json   # Questionnaire provenance
+│   │   └── research_notes/      # Arabic transcriptions and verification notes
+│   ├── tests/               # 256 tests, incl. retrieval_cases.py
+│   ├── requirements.txt
+│   └── .env.example
+├── frontend/
+│   ├── index.html           # Tabs: Interests · Ask Masari · Sources, plus the floating helper
+│   ├── app.js               # Quiz, chat, memory, helper, thinking and typing
+│   ├── style.css
+│   ├── render-reply.js      # Safe Markdown rendering of replies
+│   ├── config.js            # Optional feedback endpoint
+│   └── logo*.svg / user-avatar.svg
+└── docs/
+    ├── assets/              # Logo and character artwork
+    ├── screenshots/         # Images used in this README
+    ├── sources/             # Decree 150/2026 (scanned Gazette copy)
+    └── week-02 … week-06-07 # Course deliverables (see below)
 ```
 
-## Run on Windows (PowerShell)
+---
 
-```powershell
-cd Mind-Machine
-# Create backend venv and install deps
-cd backend
-python -m venv .venv
-.\.venv\Scripts\python -m pip install -r requirements.txt
-if (!(Test-Path .env)) { Copy-Item .env.example .env }
-.\.venv\Scripts\python create_chat_user.py --username demo
-.\.venv\Scripts\python -m uvicorn main:app --host 127.0.0.1 --port 8000 --workers 1
-```
+## Course deliverables (docs)
 
-Open <http://127.0.0.1:8000/>. Use the demo account (`demo` / `test-password`); the
-assessment and `/health` do not need a login or a Gemini key. Chat answers are
-evidence-grounded via the expanded Baccalaureate corpus (33 passages across 11 sources).
+| Milestone | Contents |
+|---|---|
+| [Week 2](docs/week-02) | Problem framing and research (`Week 02.pdf/.docx`), Claude and Gemini exploration notes |
+| [Week 3](docs/week-03) | `Week 03.pdf/.docx` |
+| [Week 4](docs/week-04) | `Week 04.pdf/.docx` |
+| [Week 5](docs/week-05) | Architecture report, [diagrams](docs/week-05/diagrams) (Mermaid), demo video, Shneiderman's 8 Golden Rules checklist, prompt log |
+| [Weeks 6–7](docs/week-06-07) | Design pack, accessibility plan, test set, prompt log, onboarding storyboard and journey maps, feature choice board |
+| [Sources](docs/sources) | Scanned copy of Decree 150/2026 used to verify the corpus |
 
-For model answers, set `GEMINI_API_KEY`, `GEMINI_EXECUTION_APPROVED=true` and
-`GEMINI_FREE_PLAN_CONFIRMED=true` in `backend/.env` and restart uvicorn.
-Try **مواد المسارات** for a local reply without AI.
+More detail on how each source was reviewed is in [`backend/README.md`](backend/README.md) and
+[`backend/data/research_notes`](backend/data/research_notes).
 
-For an offline demonstration, set `MASARI_OFFLINE_DEMO=true` in `.env` or pass it as
-an environment variable when running uvicorn.
+---
 
-## Repository Layout
+## Sources and disclaimer
 
-- **`frontend/`** — Static UI files (HTML/CSS/JS). Served by FastAPI at `/static`.
-- **`backend/`** — Python package containing all server logic, knowledge base,
-  Gemini adapter, RIASEC assessment, security, and pathway rules.
-- **`docs/`** — Research notes, architecture diagrams, milestone documentation
-  (Week 2–7 deliverables).
-- **`data/`** (root) — Legacy/data directory; the canonical corpus lives in
-  `backend/data/baccalaureate.json` (34 passages, 11 sources).
-- **` .gitignore `** — Ignores `.venv/`, `.env`, and any temporary files.
+Masari is an **academic prototype** for a Human-Centred AI course. Its answers come from a curated set of
+reviewed passages: the official Gazette text of **Decree 150/2026**, **Law 169/2025**, Ministry of Education
+pages, and Ministry-attributed news reports (clearly marked as such). It is a **guidance aid, not a legal
+authority**. Students should always confirm their individual case with their school or counsellor.
+Do not enter real personal data.
 
-## Key Changes (since initial commit)
-
-- Frontend static files moved from `backend/static/` to `frontend/` at project root.
-- Backend restructured into a proper Python package with subpackages:
-  `api/`, `core/`, `models/`, `services/`, `utils/`, `knowledge/`, `tests/`.
-- Decree 150/2026 fully integrated: `verified` source, 2 new table passages
-  (`BAC_GRADE2_TABLE`, `BAC_GRADE3_TABLE`), fee cap and November report documented.
-- Pass mark caveat: decree confirms only religion 70%; no general pass mark.
-- Fee structure: free first chance; 200 EGP/subject second chance (Decree 150);
-  400 EGP/subject cap (Law 169/2025); November 2026 report flags conflict.
-- 195 tests pass (1 skipped Windows symlink).
+<div align="center">
+<img src="docs/assets/logo-meem.png" alt="" width="48"><br>
+<sub>Made with care by the <b>Mind & Machine</b> team.</sub>
+</div>

@@ -1,34 +1,20 @@
-import base64
-import json
 import logging
 import math
-import os
 from concurrent.futures import ThreadPoolExecutor
 
 import pytest
-from dotenv import dotenv_values
 from fastapi import HTTPException
 from fastapi.testclient import TestClient
 
-from create_chat_user import add_user
 from main import AI_UNAVAILABLE_MESSAGE, create_app
-from security import UserRateLimiter, hash_password, parse_users, verify_password
+from security import RATE_CONFIG_ERROR, ClientRateLimiter
 
 
-# Synthetic test accounts only; never provisioned in a real environment.
-ALICE = ("alice", "fake-alice-password-123")
-BOB = ("bob", "fake-bob-password-456")
 PRIVATE_PROMPT = "private chat input for tests"
 
 
-@pytest.fixture(scope="module")
-def user_hashes():
-    return {ALICE[0]: hash_password(ALICE[1]), BOB[0]: hash_password(BOB[1])}
-
-
 @pytest.fixture(autouse=True)
-def configure(monkeypatch, user_hashes):
-    monkeypatch.setenv("CHAT_AUTH_USERS", json.dumps(user_hashes))
+def configure(monkeypatch):
     monkeypatch.setenv("CHAT_RATE_LIMIT_REQUESTS", "2")
     monkeypatch.setenv("CHAT_RATE_LIMIT_WINDOW_SECONDS", "60")
 
@@ -41,89 +27,63 @@ class Clock:
         return self.now
 
 
-def make_client(clock=None):
-    return TestClient(create_app(**({"clock": clock} if clock else {})))
+def make_client(clock=None, **kwargs):
+    return TestClient(create_app(**({"clock": clock} if clock else {})), **kwargs)
 
 
-def send(client, auth=ALICE, **kwargs):
-    return client.post("/chat", auth=auth, json={"message": PRIVATE_PROMPT}, **kwargs)
+def send(client, **kwargs):
+    return client.post("/chat", json={"message": PRIVATE_PROMPT}, **kwargs)
 
 
-def test_authenticated_chat_is_unavailable_without_echoing_private_data(caplog):
+def test_chat_is_open_without_any_login(caplog):
     with caplog.at_level(logging.INFO):
         response = send(make_client())
+    # No provider configured in tests, so the open request reaches the 503 path.
     assert response.status_code == 503
     assert response.json() == {"detail": AI_UNAVAILABLE_MESSAGE}
     assert response.headers["cache-control"] == "no-store"
-    for private in (ALICE[1], PRIVATE_PROMPT):
-        assert private not in response.text + caplog.text
+    assert "www-authenticate" not in response.headers
+    assert PRIVATE_PROMPT not in response.text + caplog.text
 
 
-@pytest.mark.parametrize("auth", [None, ("alice", "wrong"), ("unknown", ALICE[1])])
-def test_unauthorized_requests_are_generic_and_never_call_provider(auth, caplog):
-    with caplog.at_level(logging.INFO):
-        response = send(make_client(), auth=auth)
-    assert response.status_code == 401
-    assert response.headers["www-authenticate"].startswith("Basic")
-    assert response.headers["cache-control"] == "no-store"
-    for private in (ALICE[1], PRIVATE_PROMPT):
-        assert private not in response.text + caplog.text
+def test_local_answer_needs_no_login():
+    response = make_client().post("/chat", json={"message": "عرف نفسك"})
+    assert response.status_code == 200
+    assert "أنا مساري" in response.json()["reply"]
 
 
-@pytest.mark.parametrize(
-    "header",
-    [
-        "Bearer not-a-valid-chat-token",
-        "Basic %%%",
-        "Basic " + base64.b64encode(b"no-separator").decode(),
-        "Basic " + base64.b64encode(b"\xff:\xff").decode(),
-    ],
-)
-def test_malformed_authentication_is_401_and_sanitized(header):
-    response = make_client().post(
-        "/chat", headers={"Authorization": header}, json={"message": "hi"}
-    )
-    assert response.status_code == 401
-    assert response.headers["www-authenticate"].startswith("Basic")
-    assert header not in response.text
+def test_leftover_authorization_header_is_ignored():
+    response = send(make_client(), headers={"Authorization": "Basic %%%"})
+    assert response.status_code == 503
 
 
-def test_unauthenticated_malformed_json_is_rejected_before_parsing():
-    response = make_client().post(
-        "/chat", content='{"message":"private', headers={"Content-Type": "application/json"}
-    )
-    assert response.status_code == 401
-    assert "private" not in response.text
-
-
-def test_trailing_slash_cannot_bypass_authentication():
-    response = make_client().post("/chat/", json={"message": "hi"}, follow_redirects=False)
-    assert response.status_code == 401
-
-
-def test_proxy_root_path_cannot_bypass_authentication_or_limits():
-    client = TestClient(create_app(clock=Clock()), root_path="/service")
-    assert client.post("/service/chat", json={"message": "hi"}).status_code == 401
+def test_malformed_json_is_rate_limited_before_parsing():
+    client = make_client(Clock())
     for _ in range(2):
-        response = client.post("/service/chat", auth=ALICE, json={"message": "hi"})
+        response = client.post(
+            "/chat", content='{"message":"private', headers={"Content-Type": "application/json"}
+        )
+        assert response.status_code == 422
+        assert "private" not in response.text
+    assert send(client).status_code == 429
+
+
+def test_trailing_slash_cannot_bypass_limits():
+    client = make_client(Clock())
+    send(client)
+    send(client)
+    response = client.post("/chat/", json={"message": "hi"}, follow_redirects=False)
+    assert response.status_code == 429
+
+
+def test_proxy_root_path_cannot_bypass_limits():
+    client = make_client(Clock(), root_path="/service")
+    for _ in range(2):
+        response = client.post("/service/chat", json={"message": "test question"})
         assert response.status_code == 503
-        assert response.json() == {"detail": AI_UNAVAILABLE_MESSAGE}
-    limited = client.post("/service/chat", auth=ALICE, json={"message": "hi"})
+    limited = client.post("/service/chat", json={"message": "test question"})
     assert limited.status_code == 429
     assert limited.headers["retry-after"] == "60"
-
-
-def test_mounted_app_authenticates_before_parsing():
-    from fastapi import FastAPI
-
-    parent = FastAPI()
-    parent.mount("/nested", create_app())
-    client = TestClient(parent)
-    response = client.post(
-        "/nested/chat", content='{"message":"private', headers={"Content-Type": "application/json"}
-    )
-    assert response.status_code == 401
-    assert "private" not in response.text
 
 
 def test_sliding_window_limit_retry_after_and_exact_expiry():
@@ -143,27 +103,26 @@ def test_sliding_window_limit_retry_after_and_exact_expiry():
     assert send(client).status_code == 503
 
 
-def test_users_have_independent_limits_and_headers_cannot_spoof_identity():
+def test_spoofed_headers_cannot_reset_the_limit():
     client = make_client(Clock())
     assert send(client).status_code == 503
     assert send(client).status_code == 503
     response = send(client, headers={"X-User-ID": "bob", "X-Forwarded-For": "1.2.3.4"})
     assert response.status_code == 429
-    assert send(client, auth=BOB).status_code == 503
 
 
-def test_failed_logins_do_not_consume_the_users_quota():
+def test_different_clients_have_independent_limits():
+    limiter = ClientRateLimiter(1, 60, Clock())
+    limiter.check("10.0.0.1")
+    limiter.check("10.0.0.2")
+    with pytest.raises(HTTPException) as exc:
+        limiter.check("10.0.0.1")
+    assert exc.value.status_code == 429
+
+
+def test_invalid_input_counts_toward_the_limit():
     client = make_client(Clock())
-    for _ in range(3):
-        assert send(client, auth=("alice", "incorrect")).status_code == 401
-    assert send(client).status_code == 503
-    assert send(client).status_code == 503
-    assert send(client).status_code == 429
-
-
-def test_invalid_input_and_unavailability_count_as_authenticated_attempts():
-    client = make_client(Clock())
-    assert client.post("/chat", auth=ALICE, json={"message": " "}).status_code == 422
+    assert client.post("/chat", json={"message": " "}).status_code == 422
     assert send(client).status_code == 503
     response = send(client)
     assert response.status_code == 429
@@ -171,7 +130,7 @@ def test_invalid_input_and_unavailability_count_as_authenticated_attempts():
     assert response.headers["retry-after"] == "60"
 
 
-def test_limit_is_shared_across_clients_not_reset_per_connection():
+def test_limit_is_shared_across_connections_from_the_same_client():
     app = create_app(clock=Clock())
     first, second = TestClient(app), TestClient(app)
     assert send(first).status_code == 503
@@ -180,11 +139,11 @@ def test_limit_is_shared_across_clients_not_reset_per_connection():
 
 
 def test_limiter_reservations_are_atomic_under_concurrency():
-    limiter = UserRateLimiter(3, 60, Clock())
+    limiter = ClientRateLimiter(3, 60, Clock())
 
     def check(_):
         try:
-            limiter.check("alice")
+            limiter.check("10.0.0.1")
             return 200
         except HTTPException as exc:
             assert exc.headers["Retry-After"] == "60"
@@ -194,21 +153,6 @@ def test_limiter_reservations_are_atomic_under_concurrency():
         statuses = list(pool.map(check, range(30)))
     assert statuses.count(200) == 3
     assert statuses.count(429) == 27
-
-
-@pytest.mark.parametrize(
-    "value",
-    ["", "{}", "not-json", "[]", "null", '{"alice":"plaintext-password"}',
-     '{"bad user":"private-hash-value"}'],
-)
-def test_invalid_authentication_config_fails_closed(monkeypatch, value, caplog):
-    monkeypatch.setenv("CHAT_AUTH_USERS", value)
-    with caplog.at_level(logging.INFO):
-        response = send(make_client())
-    assert response.status_code == 503
-    assert response.json()["detail"] == "Chat security is not configured. Contact the administrator."
-    assert "plaintext-password" not in response.text + caplog.text
-    assert "private-hash-value" not in response.text + caplog.text
 
 
 @pytest.mark.parametrize(
@@ -227,73 +171,10 @@ def test_invalid_rate_config_fails_closed(monkeypatch, name, value):
     monkeypatch.setenv(name, value)
     response = send(make_client())
     assert response.status_code == 503
-    assert "Chat security is not configured" in response.json()["detail"]
+    assert response.json()["detail"] == RATE_CONFIG_ERROR
 
 
-def test_hashes_are_salted_and_password_verification_works():
-    first = hash_password(ALICE[1])
-    second = hash_password(ALICE[1])
-    assert first != second
-    assert ALICE[1] not in first
-    assert verify_password(ALICE[1], first)
-    assert not verify_password("incorrect-password", first)
-    assert not verify_password("x" * 257, first)
-
-
-@pytest.mark.parametrize("password", ["short", "ع" * 16, "x" * 257])
-def test_enrollment_rejects_invalid_passwords(password):
-    with pytest.raises(ValueError):
-        hash_password(password)
-
-
-def test_account_helper_writes_hash_only_preserves_config_and_permissions(tmp_path, capsys):
-    env = tmp_path / ".env"
-    env.write_text("CHAT_RATE_LIMIT_REQUESTS=7\nCHAT_RATE_LIMIT_WINDOW_SECONDS=120\n")
-    add_user(env, *ALICE)
-    add_user(env, *BOB)
-    values = dotenv_values(env)
-    users = parse_users(values["CHAT_AUTH_USERS"])
-    assert set(users) == {"alice", "bob"}
-    assert verify_password(ALICE[1], users["alice"])
-    assert values["CHAT_RATE_LIMIT_REQUESTS"] == "7"
-    assert values["CHAT_RATE_LIMIT_WINDOW_SECONDS"] == "120"
-    if os.name == "posix":
-        assert env.stat().st_mode & 0o777 == 0o600
-    assert ALICE[1] not in env.read_text()
-    assert BOB[1] not in env.read_text()
-    assert capsys.readouterr().out == ""
-
-
-def test_account_helper_creates_a_private_env_file(tmp_path):
-    env = tmp_path / ".env"
-    add_user(env, *ALICE)
-    if os.name == "posix":
-        assert env.stat().st_mode & 0o777 == 0o600
-    assert verify_password(ALICE[1], parse_users(dotenv_values(env)["CHAT_AUTH_USERS"])["alice"])
-
-
-def test_account_helper_rejects_tracked_template_and_symlink(tmp_path):
-    with pytest.raises(ValueError):
-        add_user(tmp_path / ".env.example", *ALICE)
-    target = tmp_path / "target"
-    target.write_text("unchanged")
-    link = tmp_path / ".env"
-    try:
-        link.symlink_to(target)
-    except OSError as exc:
-        if getattr(exc, "winerror", None) == 1314:
-            pytest.skip("Windows account cannot create symlinks")
-        raise
-    with pytest.raises(ValueError):
-        add_user(link, *ALICE)
-    assert target.read_text() == "unchanged"
-
-
-def test_openapi_documents_http_basic_without_configuration_secrets(user_hashes):
-    response = make_client().get("/openapi.json")
-    assert response.status_code == 200
-    schema = response.json()
-    assert schema["components"]["securitySchemes"]["HTTPBasic"]["scheme"] == "basic"
-    assert schema["paths"]["/chat"]["post"]["security"] == [{"HTTPBasic": []}]
-    for secret in (ALICE[1], user_hashes["alice"]):
-        assert secret not in response.text
+def test_openapi_has_no_auth_scheme():
+    schema = make_client().get("/openapi.json").json()
+    assert "securitySchemes" not in schema.get("components", {})
+    assert "security" not in schema["paths"]["/chat"]["post"]
