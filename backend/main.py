@@ -1,5 +1,6 @@
 """Masari API: local guidance, interests and evidence-grounded Gemini chat."""
 
+import logging
 import os
 import time
 from collections.abc import Callable
@@ -25,6 +26,7 @@ from pathway_fit import RULES as PATHWAY_RULES, suggest
 from riasec import ITEMS, SCALE, SOURCE, TYPES, score
 
 load_dotenv(Path(__file__).with_name(".env"), encoding="utf-8-sig")
+logger = logging.getLogger("masari")
 
 MAX_MESSAGE_LENGTH = 4_000
 AI_UNAVAILABLE_MESSAGE = (
@@ -172,50 +174,63 @@ def create_app(
         if request.mode == "quiz_helper":
             return await helper_reply(request, question)
         reply = local_reply(question)
-        if reply is None and (offline or generator is None):
-            # Without a model, still answer greetings/thanks warmly.
-            reply = small_talk_reply(question)
+        degraded = False
         if reply is None and offline:
-            passages = knowledge.chat_evidence(question)
-            if passages:
-                best = passages[0]
-                reply = "(عرض محلي بدون ذكاء اصطناعي)\n" + cited_reply(
-                    f"{best['text']} [{best['id']}]", [best])
-            else:
-                reply = NO_EVIDENCE_REPLY
-        if reply is None:
-            if generator is None:
+            reply = small_talk_reply(question)
+            if reply is None:
+                reply = evidence_only_reply(question)
+                if reply != NO_EVIDENCE_REPLY:
+                    reply = "(عرض محلي بدون ذكاء اصطناعي)\n" + reply
+        if reply is None and generator is None:
+            reply = small_talk_reply(question)
+            if reply is None:
                 raise HTTPException(status_code=503, detail=AI_UNAVAILABLE_MESSAGE)
+        if reply is None:
             try:
                 reply = await generator.generate(
                     question, [turn.model_dump() for turn in request.history],
                     request.profile.model_dump() if request.profile else None,
                     [item.model_dump() for item in request.memory])
-            except GeminiUnavailable as exc:
-                raise HTTPException(status_code=exc.status, detail=exc.detail) from None
-            except Exception:
-                raise HTTPException(status_code=503, detail=GeminiUnavailable.detail) from None
+            except Exception as exc:   # quota, timeout, outage, bad key...
+                log_fallback(exc)
+                reply, degraded = evidence_only_reply(question), True
         body, sources = split_sources(reply, notices_by_id)
-        return {"reply": body + ("\n\n" + notice if notice else ""), "sources": sources}
+        return {"reply": body + ("\n\n" + notice if notice else ""), "sources": sources,
+                "degraded": degraded}
+
+    def evidence_only_reply(question: str) -> str:
+        """No-model answer: friendly small talk, else the best reviewed passage quoted as-is."""
+        reply = small_talk_reply(question)
+        if reply is not None:
+            return reply
+        passages = knowledge.chat_evidence(question)
+        if not passages:
+            return NO_EVIDENCE_REPLY
+        best = passages[0]
+        return cited_reply(f"{best['text']} [{best['id']}]", [best])
+
+    def log_fallback(exc: Exception) -> None:
+        # Status only: never log the question, the provider message or the key.
+        status = getattr(exc, "status", None) or getattr(exc, "status_code", None) or "error"
+        logger.warning("Gemini unavailable (%s); answering from reviewed sources instead.", status)
 
     async def helper_reply(request: ChatRequest, question: str) -> dict:
         """Floating helper: explains quiz questions and the sources list. No retrieval, no links."""
         ctx = helper_context(request.context)
-        reply = small_talk_reply(question) if generator is None or offline else None
-        if reply is None and (generator is None or offline):
-            reply = offline_helper_reply(ctx)
-        if reply is None:
+        reply, degraded = None, False
+        if generator is None or offline:
+            reply = small_talk_reply(question) or offline_helper_reply(ctx)
+        else:
             try:
                 reply = await generator.generate(
                     question, [turn.model_dump() for turn in request.history],
                     request.profile.model_dump() if request.profile else None,
                     [item.model_dump() for item in request.memory], helper=ctx)
-            except GeminiUnavailable as exc:
-                raise HTTPException(status_code=exc.status, detail=exc.detail) from None
-            except Exception:
-                raise HTTPException(status_code=503, detail=GeminiUnavailable.detail) from None
+            except Exception as exc:
+                log_fallback(exc)
+                reply, degraded = small_talk_reply(question) or offline_helper_reply(ctx), True
         body, _ = split_sources(reply, notices_by_id)
-        return {"reply": body, "sources": []}
+        return {"reply": body, "sources": [], "degraded": degraded}
 
     def helper_context(context: HelperContext | None) -> dict:
         context = context or HelperContext()

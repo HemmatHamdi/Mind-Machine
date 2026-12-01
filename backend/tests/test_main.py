@@ -93,21 +93,52 @@ def test_openapi_preserves_request_contract_and_documents_unavailability():
     assert route["responses"]["503"]["description"] == AI_UNAVAILABLE_MESSAGE
 
 
-def test_provider_failure_uses_generic_model_configuration_message():
+def test_provider_failure_falls_back_without_leaking_details(caplog):
     class FailingGenerator:
-        async def generate(self, message):
+        async def generate(self, *args, **kwargs):
             raise RuntimeError("synthetic api key and user prompt")
 
-    app = create_app(generator=FailingGenerator())
-    client = TestClient(app)
-    response = client.post("/chat", json={"message": PRIVATE_MESSAGE})
-    assert response.status_code == 503
-    assert response.json() == {
-        "detail": "AI generation is temporarily unavailable. "
-                  "Please check the model configuration and API quota."
-    }
-    assert "synthetic api key" not in response.text
-    assert PRIVATE_MESSAGE not in response.text
+    client = TestClient(create_app(generator=FailingGenerator()))
+    with caplog.at_level(logging.INFO):
+        response = client.post("/chat", json={"message": PRIVATE_MESSAGE})
+    assert response.status_code == 200
+    assert response.json()["degraded"] is True
+    assert "synthetic api key" not in response.text + caplog.text
+    assert PRIVATE_MESSAGE not in response.text + caplog.text
+
+
+class QuotaGenerator:
+    """Behaves like Gemini when the free quota is used up."""
+    async def generate(self, *args, **kwargs):
+        from gemini_adapter import GeminiUnavailable
+        raise GeminiUnavailable(429, "AI service quota reached. Try again later.")
+
+
+@pytest.mark.parametrize(("payload", "expected"), [
+    ({"message": "تقييم الثقافة المالية"}, "الثقافة المالية"),            # answered from the passage
+    ({"message": "إنت عامل إيه؟"}, "أنا تمام"),                          # friendly small talk
+    ({"message": "فين كوكب زحل؟"}, "مش عندي مصدر رسمي"),                 # honest no-source reply
+    ({"message": "يعني إيه السؤال ده؟", "mode": "quiz_helper",
+      "context": {"page": "quiz", "question_id": "INT1"}}, "السؤال رقم 1"),  # helper explanation
+])
+def test_quota_exhausted_still_answers_from_reviewed_sources(payload, expected):
+    response = TestClient(create_app(generator=QuotaGenerator())).post("/chat", json=payload)
+    assert response.status_code == 200
+    body = response.json()
+    assert expected in body["reply"]
+    assert body["degraded"] is True
+    if payload["message"] == "تقييم الثقافة المالية":
+        assert body["sources"] and body["sources"][0]["host"] == "maspero.eg"
+
+
+def test_healthy_model_reply_is_not_marked_degraded():
+    class OkGenerator:
+        async def generate(self, *args, **kwargs):
+            return "أهلًا بيك!"
+
+    body = TestClient(create_app(generator=OkGenerator())).post(
+        "/chat", json={"message": "إنت عامل إيه النهارده يا مساري؟"}).json()
+    assert body == {"reply": "أهلًا بيك!", "sources": [], "degraded": False}
 
 
 @pytest.mark.parametrize(("question", "expected"), [

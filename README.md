@@ -10,7 +10,7 @@ Discover your interests, compare the four pathways, and get answers you can trus
 ![Python](https://img.shields.io/badge/Python-3.12-3a5bd9?logo=python&logoColor=white)
 ![FastAPI](https://img.shields.io/badge/FastAPI-0.115+-14213d?logo=fastapi&logoColor=white)
 ![Gemini](https://img.shields.io/badge/Gemini-3.5%20Flash--Lite-6fa8ff?logo=googlegemini&logoColor=white)
-![Tests](https://img.shields.io/badge/tests-256%20passing-1f7a4d)
+![Tests](https://img.shields.io/badge/tests-261%20passing-1f7a4d)
 ![Language](https://img.shields.io/badge/UI-Arabic%20(RTL)-3a5bd9)
 
 *Human-Centred AI project · **Mind & Machine** · Final Year, 2026*
@@ -92,6 +92,9 @@ designed so the **final choice always stays with the student and their family**.
   long-term memory.
 - **Personalised:** uses the latest quiz result and adapts its tone to students or parents.
 - Understands **colloquial spelling** (e.g. *"ايه الفرق بين مسار هندسه ومسار اعمال"*).
+- **Never goes dark:** if Gemini is unavailable (free quota used up, timeout, outage), the chat and the helper
+  automatically answer from the reviewed passages, small-talk replies, and built-in question explanations,
+  with a short note that the AI is temporarily unavailable.
 
 ### 🤖 Quiz helper (the floating robot)
 - A **draggable ball** on the Interests and Sources pages (hidden on the main chat).
@@ -133,9 +136,11 @@ flowchart LR
    words are mapped to the corpus vocabulary (*تانيه → الثاني، ببلاش → مجاني، عيت → عذر*).
 3. **Generation.** Gemini receives the question, the passages, recent conversation, long-term memory and the
    quiz profile, under a system prompt that forbids facts without evidence.
-4. **Verification.** Every citation must point to a passage that was actually retrieved, and the model may not
+4. **Fallback.** If the model call fails for any reason (quota, timeout, outage), the server answers from
+   the best reviewed passage instead, and the reply is flagged `degraded` so the UI can say so.
+5. **Verification.** Every citation must point to a passage that was actually retrieved, and the model may not
    output links. If the check fails, the student gets an honest "no verified source" reply instead.
-5. **Presentation.** The backend separates the clean answer from its sources; the UI shows thinking steps,
+6. **Presentation.** The backend separates the clean answer from its sources; the UI shows thinking steps,
    types the reply out, then lists the sources.
 
 ---
@@ -212,8 +217,9 @@ python -m pip install -r requirements-dev.txt
 python -m pytest -q
 ```
 
-**256 tests** cover the API, rate limiting, the Gemini adapter (fully faked, so no network is used),
-citation checks, source splitting, memory and profile handling, the quiz helper, and RIASEC scoring.
+**261 tests** cover the API, rate limiting, the Gemini adapter (fully faked, so no network is used),
+citation checks, source splitting, memory and profile handling, the quiz helper, the quota-exhausted
+fallback, and RIASEC scoring.
 
 `tests/retrieval_cases.py` holds **50 real-style student questions** (colloquial, misspelled, missing *ال*)
 that must each find the right passage, plus **10 off-topic questions** that must find none. If anyone changes
@@ -227,7 +233,7 @@ retrieval and breaks a case, the tests fail.
 |---|---|---|
 | `GET` | `/` | The web app |
 | `GET` | `/health` | Health check |
-| `POST` | `/chat` | `{message, history?, memory?, profile?, mode?, context?}` → `{reply, sources[]}` |
+| `POST` | `/chat` | `{message, history?, memory?, profile?, mode?, context?}` → `{reply, sources[], degraded}` |
 | `GET` | `/riasec/items` | The 18 questions, answer scale, and pathway rules |
 | `POST` | `/riasec/score` | `{answers}` → scores, ranking, and pathway suggestion (no AI) |
 | `GET` | `/sources` | All reviewed passages with provenance |
@@ -257,7 +263,7 @@ Mind-Machine/
 │   │   ├── pathway_rules.json   # RIASEC → pathway rules
 │   │   ├── riasec_source.json   # Questionnaire provenance
 │   │   └── research_notes/      # Arabic transcriptions and verification notes
-│   ├── tests/               # 256 tests, incl. retrieval_cases.py
+│   ├── tests/               # 261 tests, incl. retrieval_cases.py
 │   ├── requirements.txt
 │   └── .env.example
 ├── frontend/
