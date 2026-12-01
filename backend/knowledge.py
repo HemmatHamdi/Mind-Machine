@@ -1,6 +1,9 @@
-"""Local, reviewed passages only; no network, embeddings or external database."""
+"""Reviewed local passages, guarded BM25 and optional lazy ONNX hybrid retrieval."""
 
 import json
+import os
+import logging
+import asyncio
 import math
 import re
 import unicodedata
@@ -17,7 +20,7 @@ NO_EVIDENCE_REPLY = (
 )
 STOP_WORDS = set(
     "ما ماذا هي هو هل في من عن على الي لي انا ايه اي ازاي ممكن عايز "
-    "عاوز اريد اعرف البكالوريا المصريه المصرية نظام اشرح ليه كم".split()
+    "عاوز اريد اعرف البكالوريا المصريه المصرية نظام اشرح ليه كم فين وين".split()
 )
 
 
@@ -41,8 +44,22 @@ def _unique_keys(pairs):
     return result
 
 
+def grade_clarification(question):
+    words = set(tokens(question))
+    if "النجاح" in words and not words & {
+        "اولي", "الاول", "تانيه", "الثاني", "تالته", "الثالث", "1", "2", "3"
+    }:
+        return "درجة النجاح بتعتمد على الصف والمادة. تقصد أنهي صف وأنهي مادة؟"
+    return None
+
+
 class KnowledgeBase:
-    def __init__(self, data: dict, *additional: dict):
+    def __init__(self, data: dict, *additional: dict, mode=None):
+        self.mode = mode or os.getenv("RETRIEVAL_MODE", "bm25").lower()
+        self.guard_min = float(os.getenv("BM25_GUARD_MIN", "3.0"))
+        self.guard_tokens = int(os.getenv("BM25_GUARD_TOKENS", "2"))
+        self.guard_coverage = float(os.getenv("BM25_GUARD_COVERAGE", "0.5"))
+        self.alias_coverage = float(os.getenv("BM25_ALIAS_COVERAGE", "0.6"))
         sources = {}
         passages = []
         passage_ids = set(SOURCE_LINKS)  # Reserved by the pathway register.
@@ -77,6 +94,28 @@ class KnowledgeBase:
             Counter(tokens(passage["title"] + " " + passage["text"]))
             for passage in self.passages
         ]
+        # Embedding-related fields for hybrid mode
+        self._embeddings_npz = None
+        self._embedder = None
+        self._embedding_model_available = False
+        self.dense_min = float(__import__("os").getenv("DENSE_MIN", "0.88"))
+        self.bm25_min = float(__import__("os").getenv("BM25_MIN", "3.0"))
+        self.abstain_enabled = __import__("os").getenv("ABSTAIN_ENABLED", "false").lower() == "true"
+        self._dense_attempted = False
+
+    def _load_dense(self):
+        if self._dense_attempted or self._embedding_model_available:
+            return
+        self._dense_attempted = True
+        try:
+            from embeddings import cached_resources
+            self._embedder, self._embeddings_npz = cached_resources(str(KNOWLEDGE_PATH))
+            if set(self._embeddings_npz["passage_ids"]) != {p["id"] for p in self.passages}:
+                raise ValueError("cache passage IDs differ from active corpus")
+            self._embedding_model_available = True
+        except Exception as exc:
+            logging.getLogger(__name__).warning(
+                "Hybrid unavailable; using guarded BM25 (%s)", str(exc))
 
     @classmethod
     def load(cls):
@@ -85,35 +124,62 @@ class KnowledgeBase:
         return cls(*(json.loads(path.read_text(encoding="utf-8-sig"), object_pairs_hook=_unique_keys)
                      for path in paths))
 
-    def retrieve(self, question: str) -> list[dict]:
+    def retrieve(self, question: str, mode: str | None = None) -> list[dict]:
         query = set(tokens(question))
         if not self.documents or not query:
             return []
-        # A one-word query is too ambiguous for body matching, but an exact
-        # curated alias is safe (for example "هل البكالوريا مجانية" -> "مجانية").
-        # Require at least two written words so a bare "مجانية" stays unanswered.
-        short_query = len(query) < 2
-        allow_short_alias = short_query and len(question.split()) >= 2
-        average_length = sum(map(lambda doc: sum(doc.values()), self.documents)) / len(
-            self.documents
-        )
+        if (mode or self.mode) == "hybrid":
+            return self._retrieve_hybrid(question)
+        return self._bm25_retrieve(question)
+
+    def _bm25_retrieve(self, question: str) -> list[dict]:
+        ranked = self._bm25_ranked(question)
+        query = set(tokens(question))
+        def exact_form(text):
+            text = "".join(c for c in unicodedata.normalize("NFKD", text)
+                           if not unicodedata.combining(c))
+            return " ".join(re.findall(r"[^\W_]+", text))
+        accepted = []
+        for score, passage in ranked:
+            exact = any(exact_form(question) == exact_form(q)
+                        for q in passage.get("questions", []))
+            content = set(tokens(passage["title"] + " " + passage["text"]))
+            matched = len(query & content)
+            # A single coherent alias may support a paraphrase; never pool aliases.
+            alias_support = any(
+                len(query & set(tokens(q))) >= self.guard_tokens
+                and len(query & set(tokens(q))) / max(len(query | set(tokens(q))), 1)
+                >= self.alias_coverage
+                for q in passage.get("questions", []))
+            full_content = matched == len(query) and matched >= self.guard_tokens
+            partial_content = (score >= self.guard_min and matched >= self.guard_tokens
+                               and matched / max(len(query), 1) >= self.guard_coverage)
+            if exact or alias_support or full_content or partial_content:
+                accepted.append(passage)
+        return accepted[:3]
+
+    def _bm25_ranked(self, question: str) -> list:
+        query = set(tokens(question))
+        if not self.documents or not query:
+            return []
+        # Build BM25 document from title + text + all question strings,
+        # using the same normalization (tokens()) and constants k1=1.5, b=0.75.
+        # Rank exact sample-question token sets first, then by BM25 score.
+        # Create combined token Counter from title, body, and all question strings
+        all_docs = []
+        for passage in self.passages:
+            title = passage.get("title", "")
+            text = passage.get("text", "")
+            questions = passage.get("questions", [])
+            combined = title + " " + text + " " + " ".join(questions)
+            all_docs.append(Counter(tokens(combined)))
+        average_length = sum(sum(d.values()) for d in all_docs) / len(all_docs) or 1
         ranked = []
-        for passage, document, aliases in zip(self.passages, self.documents, self.aliases):
+        for passage, document in zip(self.passages, all_docs):
             overlap = query & document.keys()
-            if short_query:
-                alias_match = (1.0 if allow_short_alias
-                               and any(query == alias for alias in aliases) else 0.0)
-                body_match = False
-            else:
-                # Match one complete intent, never a bag of terms from unrelated aliases.
-                alias_match = max((len(query & a) / len(query | a) for a in aliases
-                                   if len(query & a) >= 2), default=0)
-                body_match = len(overlap) >= max(2, math.ceil(len(query) / 2))
-            if not body_match and alias_match < 0.75:
-                continue
             score = 0.0
             for term in overlap:
-                frequency = sum(term in doc for doc in self.documents)
+                frequency = sum(term in doc for doc in all_docs)
                 idf = math.log(
                     1 + (len(self.documents) - frequency + 0.5) / (frequency + 0.5)
                 )
@@ -121,13 +187,70 @@ class KnowledgeBase:
                 score += idf * tf * 2.5 / (
                     tf + 1.5 * (0.25 + 0.75 * sum(document.values()) / average_length)
                 )
-            # Exact curated intents first; near aliases are a fallback to body BM25.
-            ranked.append(((alias_match == 1, body_match, score, alias_match), passage))
-        ranked.sort(key=lambda item: item[0], reverse=True)
-        return [passage for _, passage in ranked[:3]]
+            ranked.append((score, passage))
+        ranked.sort(key=lambda item: (
+            any(query == set(tokens(sample))
+                for sample in item[1].get("questions", [])),
+            item[0],
+        ), reverse=True)
+        return ranked
+
+    def _dense_retrieve(self, question: str) -> list:
+        self._load_dense()
+        if not self._embedding_model_available or self._embeddings_npz is None or self._embedder is None:
+            return []
+        import numpy as np
+        query_emb = self._embedder.encode_query(question)
+        embeddings = self._embeddings_npz["embeddings"]
+        passage_ids = self._embeddings_npz["passage_ids"]
+        similarities = embeddings @ query_emb
+        passage_scores = {}
+        for i, pid in enumerate(passage_ids):
+            if pid not in passage_scores or similarities[i] > passage_scores[pid]:
+                passage_scores[pid] = similarities[i]
+        ranked = []
+        for passage in self.passages:
+            if passage["id"] in passage_scores:
+                ranked.append((passage_scores[passage["id"]], passage))
+        ranked.sort(key=lambda x: x[0], reverse=True)
+        return ranked
+
+    def _rrf_fusion(self, bm25_ranked: list, dense_ranked: list, k: int = 60) -> list:
+        bm25_ranks = {passage["id"]: rank for rank, (_, passage) in enumerate(bm25_ranked, 1)}
+        dense_ranks = {passage["id"]: rank for rank, (_, passage) in enumerate(dense_ranked, 1)}
+        rrf_scores = {}
+        for passage in self.passages:
+            pid = passage["id"]
+            score = 0.0
+            if pid in bm25_ranks:
+                score += 1.0 / (k + bm25_ranks[pid])
+            if pid in dense_ranks:
+                score += 1.0 / (k + dense_ranks[pid])
+            rrf_scores[pid] = score
+        ranked = [(rrf_scores[p["id"]], p) for p in self.passages]
+        ranked.sort(key=lambda x: x[0], reverse=True)
+        return ranked
+
+    def _retrieve_hybrid(self, question: str) -> list[dict]:
+        bm25_ranked = self._bm25_ranked(question)
+        dense_ranked = self._dense_retrieve(question)
+        if not dense_ranked:
+            return self._bm25_retrieve(question)
+        rrf_ranked = self._rrf_fusion(bm25_ranked, dense_ranked)
+        if self.abstain_enabled:
+            dense_top_score = dense_ranked[0][0] if dense_ranked else 0
+            bm25_top_score = bm25_ranked[0][0] if bm25_ranked else 0
+            if dense_top_score < self.dense_min or bm25_top_score < self.bm25_min:
+                return []
+        return [passage for _, passage in rrf_ranked[:3]]
 
     def chat_evidence(self, question: str) -> list[dict]:
-        return (pathway_evidence(question) + self.retrieve(question))[:3]
+        return (pathway_evidence(question) + self.retrieve(question, mode=self.mode))[:3]
+
+    async def chat_evidence_async(self, question: str) -> list[dict]:
+        if self.mode == "hybrid":
+            return await asyncio.to_thread(self.chat_evidence, question)
+        return self.chat_evidence(question)
 
 
 def cited_reply(reply: str, passages: list[dict]) -> str:

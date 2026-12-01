@@ -94,11 +94,13 @@ class UserRateLimiter:
 
 class ChatSecurity:
     def __init__(self, clock: Callable[[], float] = time.monotonic) -> None:
+        self.demo_no_login = os.getenv("MASARI_DEMO_NO_LOGIN", "") == "true"
         self.scheme = HTTPBasic(auto_error=False, realm="Masari chat")
         self.users: dict[str, str] = {}
         self.limiter: UserRateLimiter | None = None
         try:
-            users = parse_users(os.getenv("CHAT_AUTH_USERS", ""))
+            auth_users = os.getenv("CHAT_AUTH_USERS", "")
+            users = {} if self.demo_no_login and not auth_users else parse_users(auth_users)
             requests = int(os.getenv("CHAT_RATE_LIMIT_REQUESTS", "10"))
             window = int(os.getenv("CHAT_RATE_LIMIT_WINDOW_SECONDS", "60"))
             if not 1 <= requests <= 10_000 or not 1 <= window <= 86_400:
@@ -117,8 +119,15 @@ class ChatSecurity:
                 status_code=503,
                 detail="Chat security is not configured. Contact the administrator.",
             )
+        if (self.demo_no_login and request.client is not None
+                and request.client.host in {"127.0.0.1", "::1"}):
+            self.limiter.check("demo")
+            request.state.chat_security_checked = True
+            return
         credentials = await self.scheme(request)
         if credentials is None:
+            self.reject_credentials()
+        if not self.users:
             self.reject_credentials()
         # Unknown usernames still perform a real hash comparison. The result is
         # never accepted unless the username is a configured account.

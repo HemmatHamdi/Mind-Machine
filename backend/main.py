@@ -4,7 +4,7 @@ import os
 import time
 from collections.abc import Callable
 from pathlib import Path
-from typing import Protocol
+from typing import Protocol, Literal
 
 from dotenv import load_dotenv
 from fastapi import Depends, FastAPI, HTTPException
@@ -17,7 +17,7 @@ from fastapi.staticfiles import StaticFiles
 
 from gemini_adapter import GeminiAdapter, GeminiUnavailable
 from guide import SOURCE_REGISTER, local_reply, split_shopping_request
-from knowledge import KnowledgeBase, NO_EVIDENCE_REPLY, cited_reply
+from knowledge import KnowledgeBase, NO_EVIDENCE_REPLY, cited_reply, grade_clarification
 from security import ChatSecurity
 from pathway_fit import RULES as PATHWAY_RULES, suggest
 from riasec import ITEMS, SCALE, SOURCE, TYPES, score
@@ -29,13 +29,18 @@ AI_UNAVAILABLE_MESSAGE = (
     "AI generation is currently unavailable because no AI service is configured."
 )
 
-
 class ChatGenerator(Protocol):
     async def generate(self, message: str) -> str: ...
 
 
+class HistoryItem(BaseModel):
+    role: Literal["user", "assistant"]
+    text: str = Field(min_length=1, max_length=600)
+
+
 class ChatRequest(BaseModel):
     message: str = Field(min_length=1, max_length=MAX_MESSAGE_LENGTH)
+    history: list[HistoryItem] = Field(default_factory=list, max_length=3)
 
     @field_validator("message")
     @classmethod
@@ -76,6 +81,10 @@ def create_app(
     @app.get("/health")
     async def health() -> dict[str, str]:
         return {"status": "ok"}
+
+    @app.get("/config")
+    async def config() -> dict[str, bool]:
+        return {"demo_no_login": security.demo_no_login}
 
     @app.middleware("http")
     async def protect_chat(request, call_next):
@@ -128,8 +137,10 @@ def create_app(
         if not question:
             return {"reply": notice}
         reply = local_reply(question)
+        if reply is None and not request.history:
+            reply = grade_clarification(question)
         if reply is None and offline:
-            passages = knowledge.chat_evidence(question)
+            passages = await knowledge.chat_evidence_async(question)
             if passages:
                 best = passages[0]
                 reply = "(عرض محلي بدون ذكاء اصطناعي)\n" + cited_reply(
@@ -140,7 +151,11 @@ def create_app(
             if generator is None:
                 raise HTTPException(status_code=503, detail=AI_UNAVAILABLE_MESSAGE)
             try:
-                reply = await generator.generate(question)
+                if isinstance(generator, GeminiAdapter):
+                    reply = await generator.generate(
+                        question, history=[item.model_dump() for item in request.history])
+                else:
+                    reply = await generator.generate(question)
             except GeminiUnavailable as exc:
                 raise HTTPException(status_code=exc.status, detail=exc.detail) from None
             except Exception:

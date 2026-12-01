@@ -6,3 +6,7 @@ venv/
 __pycache__/
 *.pyc
 .pytest_cache/
+# ONNX models (large, downloaded separately)
+onnx/
+*.onnx
+backend/models/e5/

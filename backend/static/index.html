@@ -12,10 +12,19 @@
   <p class="notice" id="disclosure">نموذج تجريبي لطلاب تانية ثانوي. الأسئلة بتوصف اهتماماتك بس، ومش بتختارلك مسار. الحسابات بقواعد مكتوبة وليست بنموذج ذكاء اصطناعي. الشات فقط هو اللي بيستخدم نموذج AI.</p>
 </header>
 <main>
+<nav class="tabs" role="tablist">
+  <button id="tab-questions" type="button" role="tab" aria-selected="true" aria-controls="questions-panel">الأسئلة</button>
+  <button id="tab-chat" type="button" role="tab" aria-selected="false" aria-controls="chat-panel" tabindex="-1">الشات</button>
+</nav>
+<div id="questions-panel" role="tabpanel" aria-labelledby="tab-questions">
 <section aria-labelledby="h-interests">
   <h2 id="h-interests">١. اهتماماتك <span lang="en">(RIASEC, 18REST)</span></h2>
-  <p id="source-note"></p>
   <form id="quiz"></form>
+  <p id="progress" role="status" aria-live="polite"></p>
+  <div class="step-controls">
+    <button type="button" id="previous" disabled>السابق</button>
+    <button type="button" id="next">التالي</button>
+  </div>
   <label for="pathway">أنت اخترت أو مايل لأنهي مسار؟ (اختياري)</label>
   <select id="pathway"><option value="">مش عايز أحدد</option></select>
   <div class="buttons">
@@ -27,23 +36,30 @@
   <div id="result" aria-live="polite"></div>
   <div id="compare" aria-live="polite"></div>
   <p class="hint">تقدر تغير أي إجابة وتدوس "احسب النتيجة" تاني، وتشوف إيه اللي اتغير. "تراجع" بيرجعك لآخر نتيجة قبل التعديل.</p>
+  <p id="source-note"></p>
 </section>
 <section aria-labelledby="h-sources">
   <h2 id="h-sources">٢. مصادر المعلومات ووضع التحقق</h2>
   <ul id="sources"></ul>
   <details><summary>مصادر مواد المسارات وحدود التحقق</summary><pre id="pathway-register" dir="auto"></pre></details>
 </section>
-<section aria-labelledby="h-chat">
+</div>
+<div id="chat-panel" role="tabpanel" aria-labelledby="tab-chat" hidden>
+<section aria-labelledby="h-chat" id="chat-section">
   <h2 id="h-chat">٣. اسأل مساري</h2>
-  <div class="row">
+  <div class="row" id="login-fields">
     <label>اسم المستخدم <input id="user" autocomplete="username" dir="ltr"></label>
     <label>كلمة السر <input id="pass" type="password" autocomplete="current-password" dir="ltr"></label>
   </div>
+  <div id="conversation" role="log" aria-live="polite" hidden></div>
+  <div id="composer">
   <label for="msg">سؤالك</label>
   <textarea id="msg" rows="3" maxlength="4000" dir="auto"></textarea>
   <button type="button" id="send">إرسال</button>
+  </div>
   <div id="reply" role="status" aria-live="polite"></div>
 </section>
+</div>
 </main>
 <script src="/static/marked.js"></script>
 <script src="/static/render-reply.js"></script>

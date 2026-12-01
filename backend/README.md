@@ -2,7 +2,7 @@
 
 FastAPI `POST /chat` keeps HTTP Basic authentication and a per-user, in-process
 rate limit. Its opt-in model adapter can call Google's **Gemini 3.5 Flash-Lite**
-(`gemini-3.5-flash-lite`) at most once per request, after local evidence retrieval.
+(`gemini-3.5-flash-lite`) once for an answer, plus an optional history rewrite.
 
 The app combines seven reviewed FAQ summaries, an expanded Baccalaureate corpus
 (33 reviewed passages across 10 sources), and a separately attributed school
@@ -22,7 +22,9 @@ subject tables, university/school clarification and out-of-scope shopping clause
 For other questions it retrieves reviewed Arabic passages (BM25) and relevant subject
 rows for named school pathways → Gemini → citation-ID check → links/review dates.
 No vector database, embeddings, new account, network scraper or paid fallback is
-needed. The public request/response shape remains `message` → `reply`.
+needed in default BM25 mode. Requests accept `message` and optional `history`;
+responses contain `reply`. History has at most three user/assistant items, each
+with at most 600 characters. The frontend retains them only in page memory.
 
 `data/knowledge.json` contains one reviewed report and two pending source records:
 
@@ -140,19 +142,40 @@ checking the text against the actual official source. Record the article/page in
 the title, preserve conditions/exceptions, and restart the backend after changes.
 No unreviewed passage should be enabled just to make a demo return a model answer.
 
-Retrieval needs at least two meaningful matching words and at least half the
-question's meaningful words in a passage; it returns at most three passages.
-A passage may also have a `questions` list of Egyptian Arabic question aliases.
-Aliases are search hints, not evidence. An exact normalized token-set match takes
-priority; a near match needs at least two shared terms and 75% overlap across
-the combined distinct terms of the query and one alias. Near matches otherwise
-fall behind eligible passage-text matches. A question that reduces to one
-meaningful token (for example `هل البكالوريا مجانية` → `مجانية`) may match a
-curated alias only when the written question has at least two words and the
-token set matches exactly; a bare `مجانية` still returns no evidence.
-Weak/no matches return a fixed Arabic referral to the Ministry or school counselor
-before creating a model client. This conservative lexical heuristic is not a
-semantic relevance or completeness guarantee.
+BM25 indexes title, text and sample questions with consistent document-length
+statistics (k1=1.5, b=0.75). It returns at most three eligible passages, in score
+order. The provisional guard accepts a normalized exact written sample question,
+one coherent sample with at least two shared tokens and Jaccard >=0.6, full
+content-token coverage with at least two tokens, or a BM25 score >=3 with at least
+two matching content tokens and query coverage >=0.5. It never pools unrelated
+aliases to establish support. Aliases remain search hints, not factual evidence.
+These thresholds are provisional, not validated safety guarantees:
+`BM25_GUARD_MIN=3`, `BM25_GUARD_TOKENS=2`, `BM25_GUARD_COVERAGE=0.5`,
+`BM25_ALIAS_COVERAGE=0.6`. The tuning-only sweep chose coverage 0.5 for 13/53
+in-scope hit@3 and 1/16 out-of-scope retrieval false positives. Coverage 0.6 gave
+10/53 and 0/16; 0.4 gave 17/53 and 2/16. This is a substantial recall limitation.
+
+### Optional hybrid retrieval
+
+`RETRIEVAL_MODE=bm25` is the default and does not import embeddings or ONNX.
+Install `requirements-hybrid.txt` and provide the local multilingual-e5-small
+ONNX model and tokenizer under `backend/models/e5` (or `E5_MODEL_DIR`).
+From the repository root run `python backend/build_embeddings.py`.
+The build uses CPU ONNX, masked mean pooling, L2 normalization, 512-token
+truncation, `query: ` for queries/sample questions and `passage: title. text`
+for passage bodies. Dense scores take the maximum across each passage's units.
+`RETRIEVAL_MODE=hybrid` fuses full BM25/dense rankings with RRF k=60.
+The model/cache load lazily and are shared in-process; missing resources or a
+corpus-hash mismatch log a warning and fall back to guarded BM25.
+Async chat moves hybrid retrieval off the event loop; query vectors have a
+128-entry LRU. Restart after replacing a cache/model.
+
+`ABSTAIN_ENABLED=false` by default. When enabled, hybrid requires both
+`DENSE_MIN=0.88` and `BM25_MIN=3.0`. These are provisional, not validated.
+Un-gated hybrid retrieves on all out-of-scope examples in the measured sets.
+The reused `testset_holdout.json` is a regression set, not fresh validation.
+The canonical evaluator is `eval/eval_retrieval.py`; reported rows call backend
+retrieval, with independent BM25/RRF calculations only as cross-checks.
 
 The prompt limits facts to retrieved evidence. An answer must cite retrieved
 `[PASSAGE_ID]` values; missing or unknown IDs and model-written URLs cause the
@@ -173,6 +196,15 @@ python create_chat_user.py --username demo
 ```
 
 ## Configuration
+
+`MASARI_DEMO_NO_LOGIN=true` enables a local educational demo on `127.0.0.1`
+only (also accepts a direct `::1` peer). It defaults OFF; only the exact value
+`true` enables it. Never enable it on a deployed or shared instance. Loopback
+requests share the `demo` rate-limit bucket; non-loopback requests still require
+HTTP Basic authentication. Invalid limiter configuration still fails closed.
+The user may add this variable to their own local `backend/.env`. Keep the
+server bound to `127.0.0.1`. Public `GET /config` exposes only the boolean
+`demo_no_login` capability.
 
 Set these in the backend runtime's secrets/configuration; never commit `.env`:
 
@@ -199,12 +231,27 @@ Run the same single-process app for local, offline-demo and live chat:
 python -m uvicorn main:app --host 127.0.0.1 --port 8000 --workers 1
 ```
 
-The adapter makes at most one model request, without retry or paid fallback.
-No request is made at startup or when no evidence is found. Unsupported questions
+The adapter makes at most two model requests, without retry or paid fallback:
+an optional retrieval-only rewrite when history is supplied, then an answer
+using the original question. Rewrite failure, empty output or >300 characters
+silently uses the original query. No request is made at startup; without history,
+no model request is made when no evidence is found. Unsupported questions
 (for example, tuition or admission cutoffs) receive a referral. `GET /` serves
 the shared chat/assessment page, `GET /sources` lists provenance, `GET /health`
 checks the server only, and `GET /riasec/items` and `POST /riasec/score` provide
 the rule-based assessment. Use `/docs` for interactive request schemas.
+
+### Known limits
+
+Citation validation proves only that IDs belong to retrieved evidence, not that
+the cited passage supports a claim or answers the whole question. Whole-question
+support, concise 3–5-line answers and input-as-data protections are prompt rules,
+not semantic validators. Unspecified pass-mark questions ask for grade/material.
+History rewrite and answer formatting are unit-tested with a fake client, not
+tested against the real model. No live Gemini evaluation was performed.
+Three original ranking assertions currently fail (grade-2 subjects, grade-3
+subjects, and ambiguous pass mark); their expectations remain unchanged pending
+the product decision. The frontend history behavior has not been browser-tested.
 
 ## Test the API
 

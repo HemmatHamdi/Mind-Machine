@@ -13,7 +13,7 @@ legend{font-weight:600;padding:0 .3rem;float:none;width:100%;margin-bottom:.2rem
 .choice:has(input:checked){background:var(--accent);border-color:var(--accent);color:#fff}
 .choice:has(input:focus-visible){outline:3px solid #d04000;outline-offset:2px}
 .choice input{accent-color:#fff}
-.buttons{position:sticky;bottom:0;background:#fff;padding:.5rem 0;border-top:1px solid #e3e7f5}
+.buttons{background:#fff;padding:.5rem 0;border-top:1px solid #e3e7f5}
 button{font-size:1rem;padding:.55rem 1.2rem;margin:.2rem;border:2px solid var(--accent);background:#fff;color:var(--accent);border-radius:999px;cursor:pointer;font-weight:600}
 button#score,button#send{background:var(--accent);color:#fff}
 button:disabled{opacity:.45;cursor:not-allowed}
@@ -33,3 +33,27 @@ pre{white-space:pre-wrap;background:var(--soft);padding:.8rem;border-radius:10px
 #reply table{border-collapse:collapse;width:100%}
 #reply td,#reply th{padding:.5rem;border:1px solid #c9d2f5;text-align:start}
 #reply th{background:var(--soft)}
+[hidden]{display:none!important}
+.tabs{display:flex;gap:.5rem;position:sticky;top:0;background:#f5f7fb;z-index:2;padding:.5rem 0}
+.tabs button{flex:1}
+.tabs [aria-selected=true]{background:var(--accent);color:#fff}
+.step-controls{display:flex;justify-content:space-between}
+#progress{font-weight:600;color:var(--ink)}
+.demo-chat #chat-section{display:flex;flex-direction:column;height:calc(100dvh - 20rem);min-height:20rem;margin-bottom:8rem}
+.demo-chat #conversation{flex:1;overflow-y:auto;min-height:0;padding:.5rem;display:flex;flex-direction:column;gap:.8rem}
+.bubble{max-width:88%;padding:.7rem 1rem;border-radius:16px;overflow-wrap:anywhere}
+.bubble.user{align-self:flex-start;background:var(--accent);color:#fff;white-space:pre-wrap}
+.bubble.assistant{align-self:flex-end;background:var(--soft)}
+.bubble p{margin:.2rem 0}
+.bubble table{border-collapse:collapse;width:100%}
+.bubble td,.bubble th{border:1px solid #c9d2f5;padding:.5rem}
+.demo-chat #composer{position:fixed;bottom:0;left:50%;transform:translateX(-50%);width:min(100%,44rem);background:#fff;padding:.6rem 1rem max(.6rem,env(safe-area-inset-bottom));border-top:1px solid #c9d2f5;display:grid;grid-template-columns:1fr auto;gap:.3rem .5rem;z-index:3}
+.demo-chat #composer label{grid-column:1/-1}
+.demo-chat #msg{height:3.5rem;resize:none}
+.demo-chat #send{align-self:center}
+@media(max-width:480px){
+  main{padding:.5rem}
+  section{padding:.8rem}
+  .demo-chat #chat-section{height:calc(100dvh - 24rem);min-height:16rem}
+  .bubble{max-width:95%}
+}
