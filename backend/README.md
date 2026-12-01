@@ -1,6 +1,6 @@
 # Masari backend — Gemini API
 
-FastAPI `POST /chat` keeps HTTP Basic authentication and a per-user, in-process
+FastAPI `POST /chat` is open (no login, academic project) with a per-client, in-process
 rate limit. Its opt-in model adapter can call Google's **Gemini 3.5 Flash-Lite**
 (`gemini-3.5-flash-lite`) at most once per request, after local evidence retrieval.
 
@@ -17,7 +17,7 @@ authoritative document. Do not use real student data.
 
 ## Grounding and source status
 
-After authentication and rate limiting, `/chat` first handles local introductions,
+After rate limiting, `/chat` first handles local introductions,
 subject tables, university/school clarification and out-of-scope shopping clauses.
 For other questions it retrieves reviewed Arabic passages (BM25) and relevant subject
 rows for named school pathways → Gemini → citation-ID check → links/review dates.
@@ -169,7 +169,6 @@ python -m venv .venv
 . .venv/bin/activate
 pip install -r requirements.txt
 [ -f .env ] || cp .env.example .env
-python create_chat_user.py --username demo
 ```
 
 ## Configuration
@@ -178,12 +177,11 @@ Set these in the backend runtime's secrets/configuration; never commit `.env`:
 
 | Name | Required value | Purpose |
 | --- | --- | --- |
-| `CHAT_AUTH_USERS` | Created by `create_chat_user.py` | HTTP Basic accounts |
 | `GEMINI_API_KEY` | Key for a Google AI Studio **Free Tier** project | Authenticates Gemini API requests |
 | `GEMINI_EXECUTION_APPROVED` | Keep unset/`false` until a separately approved live test | Explicitly enables model calls |
 | `GEMINI_FREE_PLAN_CONFIRMED` | Set `true` after confirming your project tier | `false` blocks live calls; older configs without this setting retain their existing execution opt-in |
 | `MASARI_OFFLINE_DEMO` | Optional, default `false` | `true` quotes local passages instead of using Gemini, even if enabled |
-| `CHAT_RATE_LIMIT_REQUESTS` | Optional; default `10` | Per-user request limit |
+| `CHAT_RATE_LIMIT_REQUESTS` | Optional; default `10` | Per-client (IP) request limit |
 | `CHAT_RATE_LIMIT_WINDOW_SECONDS` | Optional; default `60` | Rate-limit window |
 
 Use a Free Tier project with billing/paid usage disabled. This code does not detect
@@ -209,7 +207,7 @@ the rule-based assessment. Use `/docs` for interactive request schemas.
 ## Test the API
 
 ```bash
-curl -s -u demo \
+curl -s \
   -H 'Content-Type: application/json' \
   -d '{"message":"متى لقاءات المرشد التعليمي في أولى ثانوي؟"}' \
   http://localhost:8000/chat
@@ -217,7 +215,7 @@ curl -s -u demo \
 
 Local responses remain available with model execution off. A request requiring
 generation returns `503` unless live or offline demo mode is configured.
-A successful authenticated request returns `{"reply":"..."}`. A matched FAQ can produce a model
+A successful request returns `{"reply":"..."}`. A matched FAQ can produce a model
 answer with source IDs, the report attribution, its link and review date. An
 unsupported question returns the fixed source-unavailable message without a model
 request. The curl above is a **live inference** if execution is enabled; do not

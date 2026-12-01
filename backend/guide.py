@@ -107,17 +107,22 @@ OVERVIEW_REPLY = (
     "الثانوية العامة. الدراسة تقوم على أربعة مسارات: الطب وعلوم الحياة، والهندسة وعلوم "
     "الحاسب، والأعمال، والآداب والفنون. مجموع الشهادة 600 درجة من ست مواد في الصفين الثاني "
     "والثالث، ونتيجة الصف الأول لا تدخل في المجموع.\n\n"
-    "نقل كامل لنص القرار 213 لسنة 2025 عن اليوم السابع، وليس نسخة رسمية من الوقائع المصرية. "
-    "تأكد من المدرسة في حالتك.\n" + BAC_OVERVIEW_SOURCE
+    + "OVERVIEW_NOTE_PLACEHOLDER"
 )
+OVERVIEW_NOTE = (
+    "نقل كامل لنص القرار 213 لسنة 2025 عن اليوم السابع، وليس نسخة رسمية من الوقائع المصرية. "
+    "تأكد من المدرسة في حالتك."
+)
+OVERVIEW_REPLY = OVERVIEW_REPLY.replace(
+    "OVERVIEW_NOTE_PLACEHOLDER", OVERVIEW_NOTE + "\n" + BAC_OVERVIEW_SOURCE)
 
 
 def asks_for_baccalaureate_overview(message: str) -> bool:
-    text = normalize_arabic(message).strip(" ؟?!.")
+    text = normalize_arabic(message).strip(" ؟?!.").replace("ة", "ه")
     return bool(re.fullmatch(
-        r"(?:(?:ايه|ما|ماهي|عرفني|عرفنا|اشرحلي|قولي|احكيلي)\s*(?:هي|هو)?\s*"
-        r"(?:نظام\s*)?(?:ال)?بكالوريا(?:\s*المصريه)?"
-        r"|(?:ال)?بكالوريا(?:\s*المصريه)?\s*(?:يعني\s*)?(?:ايه|ايش))",
+        r"(?:يعني\s*)?(?:(?:ايه|ما|ماهي|عرفني|عرفنا|اشرحلي|قولي|احكيلي)\s*(?:هي|هو)?\s*"
+        r"(?:نظام\s*)?(?:ال)?بكالوريا(?:\s*(?:ال)?مصريه)?"
+        r"|(?:ال)?بكالوريا(?:\s*(?:ال)?مصريه)?\s*(?:يعني\s*)?(?:ايه|ايش))",
         " ".join(text.split()),
     ))
 
@@ -186,6 +191,34 @@ def subject_reply(question: str) -> str | None:
     return answer + "\n\n[S1] " + SOURCE_LINKS["S1"]
 
 
+SMALL_TALK_REPLIES = (
+    (r"السلام عليكم|سلام عليكم",
+     "وعليكم السلام ورحمة الله 👋 أنا مساري. تحب نتكلم عن إيه النهارده؟ "
+     "ممكن أساعدك تفهم مسارات البكالوريا أو موادها."),
+    (r"عامل ايه|عامل[هة] ايه|ازيك|ازيكم|اخبارك|عامل اي|how are you",
+     "أنا تمام الحمد لله، شكرًا إنك سألت 😊 وإنت عامل إيه؟ "
+     "لو في دماغك أي سؤال عن البكالوريا أو محتار في المسار، أنا معاك."),
+    (r"شكرا|متشكر|تسلم|ميرسي|thanks|thank you",
+     "العفو، ده واجبي 😊 لو عندك أي سؤال تاني أنا هنا."),
+    (r"باي|مع السلام[هة]|سلام|bye",
+     "مع السلامة 👋 ربنا يوفقك، ولو احتجت أي حاجة ارجعلي في أي وقت."),
+    (r"اهلا|هاي|هلو|مرحبا|صباح الخير|مساء الخير|hi|hello|hey",
+     "أهلًا بيك 👋 أنا مساري. تحب نتكلم عن إيه؟ "
+     "ممكن تسألني عن مسارات البكالوريا وموادها، أو تجرب اختبار الاهتمامات في تابة «اهتماماتك»."),
+)
+
+
+def small_talk_reply(question: str) -> str | None:
+    """Friendly canned replies for short greetings/thanks, used when no model is available."""
+    text = normalize_arabic(question).strip(" ؟?!.،,")
+    if not text or len(text.split()) > 6:
+        return None
+    for pattern, reply in SMALL_TALK_REPLIES:
+        if re.search(rf"(?:^|\s)(?:{pattern})(?:$|\s|[؟?!.،,])", text):
+            return reply
+    return None
+
+
 def local_reply(question: str) -> str | None:
     if asks_for_introduction(question):
         return INTRODUCTION
@@ -201,16 +234,31 @@ def local_reply(question: str) -> str | None:
     return clarify_computing_scope(question) or subject_reply(question)
 
 
+# Ways students name each pathway (folded: no hamza, ه for ة). "مسار" and و/ب/ال prefixes are optional.
+PATHWAY_ALIASES = {
+    # Bare "طب" is also colloquial "well/so", so it needs "ال" or "مسار" before it.
+    "الطب وعلوم الحياة": r"(?:ال|مسار\s+)طب|طبي|علوم الحياه|احياء",
+    "الهندسة وعلوم الحاسب": r"هندسه|هندسي|حاسب|حاسبات|كمبيوتر|برمجه",
+    "الأعمال": r"اعمال|بيزنس|تجاره",
+    "الآداب والفنون": r"اداب|ادبي|فنون",
+}
+
+
+def mentions_pathway(name: str, folded_text: str) -> bool:
+    pattern = PATHWAY_ALIASES[name]
+    return re.search(rf"(?:^|[\s،,])(?:و|ب|ل)?(?:ال)?(?:مسار\s+)?(?:و|ب|ل)?(?:ال)?(?:{pattern})(?=$|[\s؟?!.،,])",
+                     folded_text) is not None
+
+
 def pathway_evidence(question: str) -> list[dict]:
     """Use the reviewed secondary copy for school subject comparisons only."""
-    text = normalize_arabic(question)
-    if not re.search(r"قارن|مقارن|الفرق|مواد|اختار|اختيار|انسب|المرشد", text):
+    text = normalize_arabic(question).replace("ة", "ه")
+    if not re.search(r"قارن|مقارن|فرق|مواد|ماده|اختار|اختيار|انسب|احسن|المرشد|بيدرس|بندرس|هدرس|ندرس|يدرس|بدرس|فيه|ولا", text):
         return []
     if re.search(r"كلي[ةه]|جامع[ةهي]|تنسيق|قبول|مجموع", text):
         return []
     rows = SUBJECT_TABLE.splitlines()
-    selected = [row for row in rows[2:]
-                if normalize_arabic(row.split("|")[1].strip()) in text]
+    selected = [row for row in rows[2:] if mentions_pathway(row.split("|")[1].strip(), text)]
     if not selected:
         return []
     return [{

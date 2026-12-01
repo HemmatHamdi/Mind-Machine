@@ -1,16 +1,11 @@
-import json
 import logging
 
 import pytest
 from fastapi.testclient import TestClient
 
 from main import AI_UNAVAILABLE_MESSAGE, create_app
-from security import hash_password
 
 
-TEST_USER = "test-user"
-TEST_PASSWORD = "fake-test-password-only"
-TEST_PASSWORD_HASH = hash_password(TEST_PASSWORD)
 PRIVATE_MESSAGE = "private test input"
 # Negative regression fixtures only: none of these settings is read at runtime.
 RETIRED_SETTINGS = (
@@ -24,21 +19,19 @@ RETIRED_SETTINGS = (
 def configure(monkeypatch):
     for name in RETIRED_SETTINGS:
         monkeypatch.delenv(name, raising=False)
-    monkeypatch.setenv("CHAT_AUTH_USERS", json.dumps({TEST_USER: TEST_PASSWORD_HASH}))
     monkeypatch.setenv("CHAT_RATE_LIMIT_REQUESTS", "1000")
     monkeypatch.setenv("CHAT_RATE_LIMIT_WINDOW_SECONDS", "60")
 
 
-def authenticated_client():
+def chat_client():
     client = TestClient(create_app())
-    client.auth = (TEST_USER, TEST_PASSWORD)
     return client
 
 
-@pytest.mark.parametrize("message", ["Hello", "  Hello  ", "اشرح معنى API", "x" * 4000])
+@pytest.mark.parametrize("message", ["Explain the API", "  Explain the API  ", "اشرح معنى API", "x" * 4000])
 def test_valid_chat_is_explicitly_unavailable_without_any_provider_key(message, caplog):
     with caplog.at_level(logging.INFO):
-        response = authenticated_client().post("/chat", json={"message": message})
+        response = chat_client().post("/chat", json={"message": message})
     assert response.status_code == 503
     assert response.json() == {"detail": AI_UNAVAILABLE_MESSAGE}
     assert "currently unavailable" in response.json()["detail"]
@@ -46,7 +39,6 @@ def test_valid_chat_is_explicitly_unavailable_without_any_provider_key(message, 
     assert "reply" not in response.json()
     assert response.headers["cache-control"] == "no-store"
     assert "retry-after" not in response.headers
-    assert TEST_PASSWORD not in response.text + caplog.text
     assert message not in response.text + caplog.text
 
 
@@ -57,7 +49,7 @@ def test_no_external_provider_is_contacted_even_with_leftover_settings(
     if legacy_present:
         for name in RETIRED_SETTINGS:
             monkeypatch.setenv(name, "synthetic-retired-setting-not-a-secret")
-    client = authenticated_client()
+    client = chat_client()
     for _ in range(3):
         response = client.post("/chat", json={"message": PRIVATE_MESSAGE})
         assert response.status_code == 503
@@ -72,7 +64,7 @@ def test_no_external_provider_is_contacted_even_with_leftover_settings(
      {"message": 123}, {"message": ["private"]}, {"message": "private-text-" * 400}],
 )
 def test_invalid_messages_are_rejected_without_echoing_input(payload):
-    response = authenticated_client().post("/chat", json=payload)
+    response = chat_client().post("/chat", json=payload)
     assert response.status_code == 422
     assert response.headers["cache-control"] == "no-store"
     assert "private" not in response.text
@@ -82,7 +74,7 @@ def test_invalid_messages_are_rejected_without_echoing_input(payload):
 
 
 def test_malformed_json_does_not_echo_input():
-    response = authenticated_client().post(
+    response = chat_client().post(
         "/chat", content='{"message":"private', headers={"Content-Type": "application/json"}
     )
     assert response.status_code == 422
@@ -97,7 +89,7 @@ def test_openapi_preserves_request_contract_and_documents_unavailability():
     assert request["required"] == ["message"]
     assert request["properties"]["message"]["type"] == "string"
     assert request["properties"]["message"]["maxLength"] == 4000
-    assert route["security"] == [{"HTTPBasic": []}]
+    assert "security" not in route
     assert route["responses"]["503"]["description"] == AI_UNAVAILABLE_MESSAGE
 
 
@@ -108,7 +100,6 @@ def test_provider_failure_uses_generic_model_configuration_message():
 
     app = create_app(generator=FailingGenerator())
     client = TestClient(app)
-    client.auth = (TEST_USER, TEST_PASSWORD)
     response = client.post("/chat", json={"message": PRIVATE_MESSAGE})
     assert response.status_code == 503
     assert response.json() == {
@@ -127,18 +118,17 @@ def test_provider_failure_uses_generic_model_configuration_message():
     ("وريني جدول مواد التخصص لكل مسار", ["الصف الثاني الثانوي", "الوقائع المصرية"]),
     ("مواد مسار الأعمال وكمان رشح موبايل", ["المحاسبة", "خارج نطاق"]),
     ("هدرس ايه في كلية حاسبات؟", ["الخطة الدراسية"]),
-    ("مصادرك", ["[S1]", "[S5]"]),
+    ("مصادرك", ["lawhub.info", "maspero.eg"]),
     ("إزاي أساعد بنتي تختار مسار مناسب؟", ["مادتين", "المرشد"]),
 ])
 def test_local_chat_works_without_provider(question, expected):
-    client = authenticated_client()
+    client = chat_client()
     response = client.post("/chat", json={"message": question})
     assert response.status_code == 200
-    assert all(text in response.json()["reply"] for text in expected)
+    assert all(text in response.text for text in expected)  # reply + structured sources
 
 
-def test_health_without_accounts(monkeypatch):
-    monkeypatch.delenv("CHAT_AUTH_USERS", raising=False)
+def test_health(monkeypatch):
     assert TestClient(create_app()).get("/health").json() == {"status": "ok"}
 
 
@@ -146,9 +136,10 @@ def test_offline_mode_takes_precedence_over_live_settings(monkeypatch):
     monkeypatch.setenv("GEMINI_API_KEY", "synthetic")
     monkeypatch.setenv("GEMINI_EXECUTION_APPROVED", "true")
     monkeypatch.setenv("MASARI_OFFLINE_DEMO", "true")
-    response = authenticated_client().post("/chat", json={"message": "تقييم الثقافة المالية"})
+    response = chat_client().post("/chat", json={"message": "تقييم الثقافة المالية"})
     assert "بدون ذكاء اصطناعي" in response.json()["reply"]
-    assert "[FAQ_FINANCE]" in response.json()["reply"]
+    assert "[FAQ_FINANCE]" not in response.json()["reply"]
+    assert response.json()["sources"][0]["host"] == "maspero.eg"
 
 
 @pytest.mark.parametrize(("approved", "free_plan"), [("false", "true"), ("true", "false")])
@@ -156,5 +147,5 @@ def test_disabled_execution_blocks_matched_question(monkeypatch, approved, free_
     monkeypatch.setenv("GEMINI_API_KEY", "synthetic")
     monkeypatch.setenv("GEMINI_EXECUTION_APPROVED", approved)
     monkeypatch.setenv("GEMINI_FREE_PLAN_CONFIRMED", free_plan)
-    response = authenticated_client().post("/chat", json={"message": "تقييم الثقافة المالية"})
+    response = chat_client().post("/chat", json={"message": "تقييم الثقافة المالية"})
     assert response.status_code == 503
