@@ -54,11 +54,20 @@ ITEMS = [{"id": i, "type": t, "en": en, "ar": ar} for i, t, en, ar in _RAW]
 _ORDER = list(TYPES)
 
 
-def score(answers: dict[str, int]) -> dict:
-    """Score a full set of answers. Raises ValueError if anything is missing/invalid."""
+def score(answers: dict[str, int], *, skipped: list[str] | None = None,
+          priority: str | None = None) -> dict:
+    """Score answered items and exclude explicit skips from each area's average.
+
+    A selected priority doubles its normalized value for ranking only.
+    """
     ids = {item["id"] for item in ITEMS}
     unknown = set(answers) - ids
-    missing = ids - set(answers)
+    skipped_ids = set(skipped or [])
+    if not skipped_ids <= ids or skipped_ids & answers.keys() or len(skipped_ids) != len(skipped or []):
+        raise ValueError("Skipped items must be unique, known and unanswered.")
+    if priority is not None and priority not in TYPES:
+        raise ValueError("Unknown interest priority.")
+    missing = ids - set(answers) - skipped_ids
     if unknown:
         raise ValueError("Unknown item: " + ", ".join(sorted(unknown)))
     if missing:
@@ -66,11 +75,21 @@ def score(answers: dict[str, int]) -> dict:
     if any(type(v) is not int or not 1 <= v <= 5 for v in answers.values()):
         raise ValueError("Every answer must be a whole number from 1 to 5.")
     totals = {t: 0 for t in TYPES}
+    counts = dict.fromkeys(TYPES, 0)
     for item in ITEMS:
-        totals[item["type"]] += answers[item["id"]]
-    percent = {t: round((totals[t] - 3) / 12 * 100) for t in TYPES}
-    ranked = sorted(_ORDER, key=lambda t: (-totals[t], _ORDER.index(t)))
-    tied = len({totals[t] for t in ranked[:3]}) < 3 or (
-        totals[ranked[2]] == totals[ranked[3]])
-    return {"percent": percent, "raw": totals, "ranking": ranked,
-            "code": "".join(ranked[:3]), "tie_broken_by_fixed_order": tied}
+        if item["id"] in answers:
+            totals[item["type"]] += answers[item["id"]]
+            counts[item["type"]] += 1
+    averages = {t: (totals[t] - counts[t]) / counts[t] for t in TYPES if counts[t]}
+    if len(averages) < 3:
+        raise ValueError("Answer questions from at least three interest areas.")
+    if priority is not None and priority not in averages:
+        raise ValueError("The priority needs at least one answer in that interest area.")
+    weighted = {t: v * (2 if t == priority else 1) for t, v in averages.items()}
+    ranked = sorted(weighted, key=lambda t: (-weighted[t], _ORDER.index(t)))
+    tied = len({weighted[t] for t in ranked[:3]}) < 3 or (
+        len(ranked) > 3 and weighted[ranked[2]] == weighted[ranked[3]])
+    return {"percent": {t: round(v * 25) for t, v in averages.items()},
+            "raw": totals, "ranking": ranked, "code": "".join(ranked[:3]),
+            "tie_broken_by_fixed_order": tied, "answered": len(answers),
+            "skipped": len(skipped_ids), "priority": priority}

@@ -209,6 +209,18 @@ Optional: to collect the anonymous quiz feedback in a Google Sheet, put your App
 
 ---
 
+## Milestone 4 walkthrough
+
+1. Open **اهتماماتك**, finish the assessment with fictional answers, then edit an answer
+   or double the importance of an interest. **Undo** restores the previous result and the
+   profile used by chat. Skipped questions do not count towards the interest average.
+2. Open **المصادر** to compare two pathways with the decree reference. In **اسأل مساري**,
+   use the shared-device option for a temporary session. The draft remains available after a failed send.
+
+For a keyless review of the runnable prototype, set `MASARI_OFFLINE_DEMO=true`.
+This exercises the local knowledge and recovery paths. A hosted Gemini evaluation
+requires the approved Gemini key and settings above.
+
 ## Testing
 
 ```powershell

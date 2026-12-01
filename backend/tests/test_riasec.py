@@ -112,3 +112,29 @@ def test_score_endpoint_returns_suggestion_with_scores():
     assert body["holland_suggestion"]["nearest"]
     assert set(body["holland_suggestion"]["scores"]) == set(
         client.get("/riasec/items").json()["pathway_rules"]["pathways"])
+
+
+def test_explicit_skips_are_excluded_and_priority_changes_ranking():
+    a = answers(3)
+    del a["INT1"]
+    base = score(a, skipped=["INT1"])
+    weighted = score(a, skipped=["INT1"], priority="C")
+    assert base["percent"]["R"] == 50
+    assert weighted["percent"] == base["percent"]
+    assert weighted["ranking"][0] == "C"
+    assert score(a, skipped=["INT1"]) == base
+    with pytest.raises(ValueError):
+        score(a, skipped=["INT1", "INT4"])
+
+
+def test_explicit_skips_without_enough_categories_do_not_rank():
+    with pytest.raises(ValueError, match="three interest areas"):
+        score({"INT1": 3}, skipped=[i["id"] for i in ITEMS if i["id"] != "INT1"])
+
+
+def test_pathway_comparison_returns_equal_fields_and_provenance():
+    client = TestClient(create_app())
+    body = client.get("/pathways/compare").json()
+    assert len(body["pathways"]) == 4
+    assert all(x["year_two"] and x["year_three"] for x in body["pathways"])
+    assert body["source"]["articles"] == "2–3"
