@@ -7,6 +7,10 @@
 **Your friendly guide to the new Egyptian Baccalaureate (البكالوريا المصرية).**<br>
 Discover your interests, compare the four pathways, and get answers you can trust, with every fact linked to a reviewed source.
 
+### [جرّب مساري الآن · Try Masari live](https://massari.up.railway.app/)
+
+Open the app in your browser and start with the interests quiz. No installation required.
+
 ![Python](https://img.shields.io/badge/Python-3.12-3a5bd9?logo=python&logoColor=white)
 ![FastAPI](https://img.shields.io/badge/FastAPI-0.115+-14213d?logo=fastapi&logoColor=white)
 ![Gemini](https://img.shields.io/badge/Gemini-3.5%20Flash--Lite-6fa8ff?logo=googlegemini&logoColor=white)
