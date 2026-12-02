@@ -322,3 +322,18 @@ Do not enter real personal data.
 <img src="docs/assets/logo-meem.png" alt="" width="48"><br>
 <sub>Made with care by the <b>Mind & Machine</b> team.</sub>
 </div>
+
+## Deploy on Railway
+
+Connect the team GitHub repository to a Railway service and select the branch
+containing the root Dockerfile and railway.toml. Leave Root Directory at the
+repository root. The image installs the backend dependencies and serves the
+frontend and API together. Railway supplies PORT.
+
+For local-source demo answers, set MASARI_OFFLINE_DEMO=true in service Variables.
+For live Gemini, set MASARI_OFFLINE_DEMO=false, GEMINI_EXECUTION_APPROVED=true
+and add GEMINI_API_KEY as a private variable. Set GEMINI_FREE_PLAN_CONFIRMED=true
+only after confirming the key belongs to a free-tier project.
+
+Deploy, generate a public domain in service networking, and open /health
+(expected: {"status":"ok"}). Then open / and try the assessment and chat.
