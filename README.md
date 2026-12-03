@@ -84,6 +84,9 @@ designed so the **final choice always stays with the student and their family**.
   automatically after an answer.
 - **Rule-based scoring, no AI:** the same answers always give the same result. The result ranks the four
   pathways using Holland's theory and clearly says it is a starting point for reflection, not a decision.
+- **Clear AI disclosure on the start screen:** the interest results use written rules; the chat and the quiz
+  helper use AI (Gemini) and answer from reviewed official sources; the final decision belongs to the student
+  and their family. The note under the chat box repeats that Masari uses AI and can make mistakes.
 - **Edit / undo** answers, **skip**, **pause**, and a **tentative result** after a few answers.
 - **Interest importance (principle feature):** choose «أهم اهتمام بالنسبة لك؟» on the result page; that interest
   counts double in the ranking, the pathways update, and Undo restores the previous result.
@@ -166,10 +169,11 @@ flowchart LR
 |---|---|
 | **Grounded, never guessing** | Facts only from reviewed passages; citation IDs are verified server-side; the prompt forbids "probably / usually" claims. |
 | **Human stays in control** | The quiz is rule-based and transparent; the bot never chooses a pathway or predicts success. |
+| **Transparency** | The start screen says which parts use AI and which use written rules, what the answers are based on, and that the final decision is the family's. |
 | **Honest provenance** | Each source shows whether it is the official text or a media report, plus its review date. |
 | **Privacy** | No accounts and no names. Chats live only in the user's browser. Only the question and short context are sent to the model. |
 | **Safety** | Prompt-injection guard (inputs are data, not instructions), per-client rate limit, server-side lookup of quiz questions by ID. |
-| **Accessibility** | Arabic RTL, keyboard navigation, visible focus, ARIA live regions, and respect for reduced-motion settings. |
+| **Accessibility** | Arabic RTL and an English LTR interface, full keyboard use (arrow keys, Home and End move between the tabs), visible focus, ARIA live regions, and reduced-motion support. axe-core: 0 critical and 0 serious issues in both languages; tested by a team member with the NVDA screen reader. |
 
 ---
 
