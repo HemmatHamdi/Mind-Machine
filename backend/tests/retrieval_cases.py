@@ -68,3 +68,16 @@ NEGATIVE = [
     "طب وانت عامل ايه", "فيه حد فني يصلح التكييف", "ازيك يا مساري", "شكرا ليك",
     "اعمل ايه عشان اذاكر كويس", "انا متوتر من الامتحانات",
 ]
+
+# English interface: English questions must reach the Arabic reviewed passages.
+ENGLISH = [
+    ("What are the subjects of the Business pathway?", {"S1", "BAC_PATH_BUSINESS"}),
+    ("Compare engineering and medicine", {"S1", "BAC_PATH_ENGINEERING", "BAC_PATH_MEDICINE"}),
+    ("Is the Baccalaureate free?", {"BAC_SYSTEM_OVERVIEW"}),
+    ("How is financial literacy assessed?", {"FAQ_FINANCE"}),
+    ("What is the pass mark?", {"BAC_PASS_MARK", "BAC_PASS_MARK_GRADE1"}),
+    ("Can I change my pathway later?", {"BAC_TRACK_CHANGE"}),
+    ("Which colleges can the business pathway lead to?", {"BAC_COLLEGES_BUSINESS"}),
+    ("When are the exams?", {"BAC_EXAMS"}),
+]
+ENGLISH_NEGATIVE = ["Where is planet Saturn?", "how are you?", "Recommend me a good phone"]

@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>مساري - Masari</title>
     <link rel="icon" type="image/x-icon" href="/static/logo.ico?v=meem">
-    <link rel="stylesheet" href="/static/style.css?v=30" />
+    <link rel="stylesheet" href="/static/style.css?v=35" />
   </head>
   <body>
     <header class="top">
@@ -51,6 +51,10 @@
             المصادر
           </button>
         </nav>
+        <div class="top-actions">
+          <button type="button" id="notes-open" class="mini" aria-haspopup="dialog">📝 ملاحظاتي</button>
+          <button type="button" id="lang-toggle" class="mini" lang="en">English</button>
+        </div>
       </div>
     </header>
 
@@ -99,9 +103,14 @@
       <section id="result" hidden>
         <div class="card" id="r-head" tabindex="-1"></div>
         <div class="card">
-          <h2>المسارات المقترحة بالترتيب</h2>
+          <h2 id="r-paths-title">المسارات المقترحة بالترتيب</h2>
           <div id="r-paths"></div>
           <p class="note" id="r-note"></p>
+        </div>
+        <div class="card priority-card">
+          <label for="priority">أهم اهتمام بالنسبة لك؟ (اختياري)</label>
+          <select id="priority"></select>
+          <p class="fine" id="priority-help">الاهتمام اللي تختاره وزنه بيتضاعف في ترتيب المسارات. إجاباتك نفسها مش بتتغير.</p>
         </div>
         <div class="card actions">
           <p id="result-status" role="status"></p>
@@ -125,9 +134,13 @@
             <div class="pills" id="fb-better"></div>
           </fieldset>
           <fieldset>
-            <legend>اختيارك الحقيقي أو اللي مايل له (لو عايز تقول)</legend>
+            <legend id="fb-choice-legend">اختيارك الحقيقي أو اللي مايل له (لو عايز تقول)</legend>
             <div class="pills" id="fb-choice"></div>
           </fieldset>
+          <div id="fb-reason-box" hidden>
+            <label for="fb-reason" id="fb-reason-label">ليه الاقتراح ده مش مناسبك؟ (اختياري)</label>
+            <textarea id="fb-reason" rows="2" maxlength="500" dir="auto"></textarea>
+          </div>
           <p class="fine" id="fb-compare" hidden></p>
           <button class="btn primary" id="fb-send">إرسال رأيي</button>
           <p class="status" id="fb-status" role="status" aria-live="polite"></p>
@@ -173,8 +186,8 @@
       <div class="composer-wrap">
         <div class="chat-tools" id="chat-tools">
           <label
-            ><input type="checkbox" id="shared-device" /> جهاز مشترك (جلسة
-            مؤقتة)</label
+            ><input type="checkbox" id="shared-device" /> <span id="shared-device-text">جهاز مشترك (جلسة
+            مؤقتة)</span></label
           >
           <button type="button" id="clear-chat" class="mini">
             امسح البيانات المحفوظة
@@ -262,6 +275,22 @@
       </div>
       <p id="comparison-status" role="status"></p>
       <div id="comparison"></div>
+    </dialog>
+    <dialog id="notes-dialog" aria-labelledby="notes-heading">
+      <div class="comparison-header">
+        <div>
+          <h2 id="notes-heading">ملاحظاتي</h2>
+          <p class="fine" id="notes-hint">اكتب أفكارك وأسئلتك عشان تتناقش فيها مع أهلك أو مرشد المدرسة. بتتحفظ على جهازك بس.</p>
+        </div>
+        <button type="button" class="btn primary" id="notes-close">إخفاء</button>
+      </div>
+      <label for="notes-text" class="sr-only">ملاحظاتك</label>
+      <textarea id="notes-text" rows="10" maxlength="10000" dir="auto"></textarea>
+      <div class="notes-actions">
+        <button type="button" class="btn ghost" id="notes-copy">انسخ</button>
+        <button type="button" class="btn ghost" id="notes-clear">امسح الملاحظات</button>
+      </div>
+      <p id="notes-status" role="status"></p>
     </dialog>
     <!-- ============ مساعد الأسئلة: كورة طايرة تتسحب في أي حتة ============ -->
     <button
@@ -362,8 +391,9 @@
     </section>
 
     <script src="/static/marked.js?v=28"></script>
-    <script src="/static/render-reply.js?v=28"></script>
-    <script src="/static/config.js?v=28"></script>
-    <script src="/static/app.js?v=32"></script>
+    <script src="/static/render-reply.js?v=29"></script>
+    <script src="/static/config.js?v=29"></script>
+    <script src="/static/i18n.js?v=2"></script>
+    <script src="/static/app.js?v=34"></script>
   </body>
 </html>

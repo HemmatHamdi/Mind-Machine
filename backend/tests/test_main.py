@@ -1,3 +1,4 @@
+import json
 import logging
 
 import pytest
@@ -180,3 +181,45 @@ def test_disabled_execution_blocks_matched_question(monkeypatch, approved, free_
     monkeypatch.setenv("GEMINI_FREE_PLAN_CONFIRMED", free_plan)
     response = chat_client().post("/chat", json={"message": "تقييم الثقافة المالية"})
     assert response.status_code == 503
+
+
+class RecordingGenerator:
+    """Fake model that records how it was called."""
+    def __init__(self, reply="Hello!"):
+        self.calls, self.reply = [], reply
+
+    async def generate(self, *args, **kwargs):
+        self.calls.append((args, kwargs))
+        return self.reply
+
+
+def test_english_interface_asks_the_model_for_english_and_skips_arabic_local_replies():
+    gen = RecordingGenerator("The Business pathway has accounting or business administration.")
+    body = TestClient(create_app(generator=gen)).post(
+        "/chat", json={"message": "مواد مسار الأعمال", "lang": "en"}).json()
+    assert body["reply"].startswith("The Business pathway")
+    assert gen.calls[0][1]["lang"] == "en"
+
+
+def test_simplify_mode_rewrites_without_retrieval_and_needs_the_model():
+    gen = RecordingGenerator("كلام أبسط.")
+    client = TestClient(create_app(generator=gen))
+    body = client.post("/chat", json={"message": "رد طويل ومعقد", "mode": "simplify"}).json()
+    assert body == {"reply": "كلام أبسط.", "sources": [], "degraded": False}
+    assert gen.calls[0][1]["simplify"] is True
+    no_model = TestClient(create_app()).post("/chat", json={"message": "رد", "mode": "simplify"})
+    assert no_model.status_code == 503
+
+
+def test_feedback_is_stored_anonymously(tmp_path, monkeypatch):
+    import main as main_module
+    log = tmp_path / "feedback.jsonl"
+    monkeypatch.setattr(main_module, "FEEDBACK_LOG", log)
+    client = TestClient(create_app())
+    ok = client.post("/feedback", json={"kind": "reply", "rating": "down", "reason": "طويل", "reply": "نص الرد"})
+    assert ok.status_code == 200 and ok.json() == {"ok": True}
+    record = json.loads(log.read_text(encoding="utf-8").strip())
+    assert record["rating"] == "down" and record["reason"] == "طويل" and "at" in record
+    assert set(record) == {"at", "kind", "rating", "reason", "reply", "top", "lang"}   # no question text, no IDs
+    assert client.post("/feedback", json={"kind": "other", "rating": "x"}).status_code == 422
+    assert client.post("/feedback", json={"kind": "reply", "rating": "down", "reason": "x" * 501}).status_code == 422

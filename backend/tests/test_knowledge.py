@@ -422,3 +422,25 @@ def test_colloquial_questions_find_the_right_passage(question, expected):
 @pytest.mark.parametrize("question", NEGATIVE)
 def test_off_topic_questions_find_no_passage(question):
     assert KnowledgeBase.load().chat_evidence(question) == []
+
+
+from tests.retrieval_cases import ENGLISH, ENGLISH_NEGATIVE  # noqa: E402
+
+
+@pytest.mark.parametrize("question,expected", ENGLISH)
+def test_english_questions_find_the_arabic_passage(question, expected):
+    found = {p["id"] for p in KnowledgeBase.load().chat_evidence(question)}
+    assert found & expected, (question, found)
+
+
+@pytest.mark.parametrize("question", ENGLISH_NEGATIVE)
+def test_english_off_topic_finds_nothing(question):
+    assert KnowledgeBase.load().chat_evidence(question) == []
+
+
+def test_arabic_words_in_square_brackets_are_not_treated_as_citations():
+    kb = KnowledgeBase.load()
+    passages = kb.chat_evidence("What are the subjects of the Business pathway?")
+    reply = cited_reply("Business [مسار الأعمال]: Accounting [المحاسبة] [S1, BAC_PATH_BUSINESS].", passages)
+    assert reply != NO_EVIDENCE_REPLY
+    assert "(مسار الأعمال)" in reply

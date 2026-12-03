@@ -14,7 +14,7 @@ Open the app in your browser and start with the interests quiz. No installation 
 ![Python](https://img.shields.io/badge/Python-3.12-3a5bd9?logo=python&logoColor=white)
 ![FastAPI](https://img.shields.io/badge/FastAPI-0.115+-14213d?logo=fastapi&logoColor=white)
 ![Gemini](https://img.shields.io/badge/Gemini-3.5%20Flash--Lite-6fa8ff?logo=googlegemini&logoColor=white)
-![Tests](https://img.shields.io/badge/tests-261%20passing-1f7a4d)
+![Tests](https://img.shields.io/badge/tests-279%20passing-1f7a4d)
 ![Language](https://img.shields.io/badge/UI-Arabic%20(RTL)-3a5bd9)
 
 *Human-Centred AI project · **Mind & Machine** · Final Year, 2026*
@@ -84,7 +84,10 @@ designed so the **final choice always stays with the student and their family**.
   automatically after an answer.
 - **Rule-based scoring, no AI:** the same answers always give the same result. The result ranks the four
   pathways using Holland's theory and clearly says it is a starting point for reflection, not a decision.
-- **Edit / undo** answers and an optional **"رأيك يهمنا"** feedback form (anonymous; can be sent to a Google Sheet).
+- **Edit / undo** answers, **skip**, **pause**, and a **tentative result** after a few answers.
+- **Interest importance (principle feature):** choose «أهم اهتمام بالنسبة لك؟» on the result page; that interest
+  counts double in the ranking, the pathways update, and Undo restores the previous result.
+- Optional **"رأيك يهمنا"** feedback form with an optional reason (anonymous; can also go to a Google Sheet).
 
 ### 💬 Ask Masari (اسأل مساري)
 - A **ChatGPT-style chat** in Egyptian Arabic: greetings, stress, and small talk are welcome.
@@ -96,6 +99,9 @@ designed so the **final choice always stays with the student and their family**.
   long-term memory.
 - **Personalised:** uses the latest quiz result and adapts its tone to students or parents.
 - Understands **colloquial spelling** (e.g. *"ايه الفرق بين مسار هندسه ومسار اعمال"*).
+- Under every reply: **«قولها أبسط»** rewrites it in simpler words (no new facts), **«📌 احفظ في ملاحظاتي»**
+  saves it, and **👍 / 👎** rate it; 👎 asks for an optional reason. Ratings are stored anonymously by the
+  server (`POST /feedback`, no question text) and, when `RATINGS_URL` is set, in the Google Sheet's "Ratings" tab.
 - **Never goes dark:** if Gemini is unavailable (free quota used up, timeout, outage), the chat and the helper
   automatically answer from the reviewed passages, small-talk replies, and built-in question explanations,
   with a short note that the AI is temporarily unavailable.
@@ -107,6 +113,11 @@ designed so the **final choice always stays with the student and their family**.
   It **never suggests which option to pick**.
 - On the Sources page it explains **how reliable each source is**.
 - Its conversation is saved with the main chat, so nothing is lost.
+
+### 📝 My notes and 🌐 English
+- **«📝 ملاحظاتي»** at the top: personal notes to discuss with family or the counsellor, saved only on the device.
+- **English / العربية** switch: the whole interface, the quiz questions and the chat replies switch to English
+  (left-to-right). English questions still reach the Arabic reviewed sources.
 
 ### 📚 Sources (المصادر)
 - Every passage with its publisher, review date, and status: **verified** (official Gazette text) or
@@ -205,11 +216,14 @@ All settings live in `backend/.env` (ignored by git, so **never commit your key*
 | `GEMINI_EXECUTION_APPROVED` | `false` | Set `true` to allow model calls |
 | `GEMINI_FREE_PLAN_CONFIRMED` | `false` | Set `true` after confirming the key's project is on the **free tier** (`false` blocks calls) |
 | `MASARI_OFFLINE_DEMO` | `false` | `true` = answer from local passages without any model |
+| `MASARI_FEEDBACK_LOG` | `backend/data/feedback/feedback.jsonl` | Where anonymous ratings are saved (git-ignored) |
 | `CHAT_RATE_LIMIT_REQUESTS` | `10` | Chat requests allowed per client… |
 | `CHAT_RATE_LIMIT_WINDOW_SECONDS` | `60` | …per this many seconds |
 
 Optional: to collect the anonymous quiz feedback in a Google Sheet, put your Apps Script web-app URL in
-`frontend/config.js` (`FEEDBACK_URL`).
+`frontend/config.js` (`FEEDBACK_URL`). To also get the 👍/👎 ratings and their reasons in the Sheet, deploy
+[`docs/apps-script/Ratings.gs`](docs/apps-script/Ratings.gs) as a web app (steps at the top of the file) and put
+its URL in `RATINGS_URL`. Unsent ratings wait in the browser and are retried on the next visit.
 
 ---
 
@@ -233,13 +247,29 @@ python -m pip install -r requirements-dev.txt
 python -m pytest -q
 ```
 
-**261 tests** cover the API, rate limiting, the Gemini adapter (fully faked, so no network is used),
+**279 tests** cover the API, rate limiting, the Gemini adapter (fully faked, so no network is used),
 citation checks, source splitting, memory and profile handling, the quiz helper, the quota-exhausted
 fallback, and RIASEC scoring.
 
 `tests/retrieval_cases.py` holds **50 real-style student questions** (colloquial, misspelled, missing *ال*)
 that must each find the right passage, plus **10 off-topic questions** that must find none. If anyone changes
 retrieval and breaks a case, the tests fail.
+
+### Evaluation harness
+
+`eval/run_eval.py` runs the fixed **36-prompt test set** (`eval/test_set.csv`, the same IDs as the Week 6–7
+test-set workbook) against a running server, saves every reply, source and response time, and computes the
+metrics that can be measured automatically (response time, errors, and edit-response accuracy, AQ3).
+Human-judged metrics (pass/partial/fail, groundedness AQ1, Arabic quality AQ4) are labelled in the saved CSV
+and then scored. It uses only the Python standard library.
+
+```powershell
+python eval/run_eval.py                                   # against http://127.0.0.1:8000
+python eval/run_eval.py --base https://massari.up.railway.app
+python eval/run_eval.py --score eval/results/run_<time>.csv   # after labelling
+```
+
+Runs are kept in `eval/results/` so before-and-after results can be compared.
 
 ---
 
@@ -253,6 +283,7 @@ retrieval and breaks a case, the tests fail.
 | `GET` | `/riasec/items` | The 18 questions, answer scale, and pathway rules |
 | `POST` | `/riasec/score` | `{answers}` → scores, ranking, and pathway suggestion (no AI) |
 | `GET` | `/sources` | All reviewed passages with provenance |
+| `POST` | `/feedback` | Anonymous rating `{kind, rating, reason?, reply?, top?, lang}` saved to a JSON-lines log |
 | `GET` | `/docs` | Interactive OpenAPI docs |
 
 `mode: "quiz_helper"` with `context: {page, question_id}` powers the floating helper; the server looks the
@@ -279,7 +310,7 @@ Mind-Machine/
 │   │   ├── pathway_rules.json   # RIASEC → pathway rules
 │   │   ├── riasec_source.json   # Questionnaire provenance
 │   │   └── research_notes/      # Arabic transcriptions and verification notes
-│   ├── tests/               # 261 tests, incl. retrieval_cases.py
+│   ├── tests/               # 279 tests, incl. retrieval_cases.py
 │   ├── requirements.txt
 │   └── .env.example
 ├── frontend/

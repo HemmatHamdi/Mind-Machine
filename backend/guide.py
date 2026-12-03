@@ -280,10 +280,10 @@ def local_reply(question: str) -> str | None:
 # Ways students name each pathway (folded: no hamza, ه for ة). "مسار" and و/ب/ال prefixes are optional.
 PATHWAY_ALIASES = {
     # Bare "طب" is also colloquial "well/so", so it needs "ال" or "مسار" before it.
-    "الطب وعلوم الحياة": r"(?:ال|مسار\s+)طب|طبي|علوم الحياه|احياء",
-    "الهندسة وعلوم الحاسب": r"هندسه|هندسي|حاسب|حاسبات|كمبيوتر|برمجه",
-    "الأعمال": r"اعمال|بيزنس|تجاره",
-    "الآداب والفنون": r"اداب|ادبي|فنون",
+    "الطب وعلوم الحياة": r"(?:ال|مسار\s+)طب|طبي|علوم الحياه|احياء|medicine|medical|life sciences?",
+    "الهندسة وعلوم الحاسب": r"هندسه|هندسي|حاسب|حاسبات|كمبيوتر|برمجه|engineering|computer science|computing",
+    "الأعمال": r"اعمال|بيزنس|تجاره|business|commerce",
+    "الآداب والفنون": r"اداب|ادبي|فنون|arts|humanities",
 }
 
 
@@ -296,7 +296,8 @@ def mentions_pathway(name: str, folded_text: str) -> bool:
 def pathway_evidence(question: str) -> list[dict]:
     """Use the reviewed secondary copy for school subject comparisons only."""
     text = normalize_arabic(question).replace("ة", "ه")
-    if not re.search(r"قارن|مقارن|فرق|مواد|ماده|اختار|اختيار|انسب|احسن|المرشد|بيدرس|بندرس|هدرس|ندرس|يدرس|بدرس|فيه|ولا", text):
+    if not re.search(r"قارن|مقارن|فرق|مواد|ماده|اختار|اختيار|انسب|احسن|المرشد|بيدرس|بندرس|هدرس|ندرس|يدرس|بدرس|فيه|ولا"
+                     r"|subject|compar|differen|study|studies|choose|better|\bvs\b|\bor\b", text):
         return []
     if re.search(r"كلي[ةه]|جامع[ةهي]|تنسيق|قبول|مجموع", text):
         return []

@@ -29,7 +29,11 @@ function formattedNode(node, arabic) {
 }
 
 function renderReply(output, reply) {
-  const arabic = /[\u0621-\u064a]/.test(reply);
+  // Direction follows the language most of the text is in, so an English reply that
+  // quotes a few Arabic names (in brackets) still reads left-to-right.
+  const arabicLetters = (reply.match(/[\u0621-\u064a]/g) || []).length;
+  const latinLetters = (reply.match(/[A-Za-z]/g) || []).length;
+  const arabic = arabicLetters > latinLetters;
   output.dir = arabic ? 'rtl' : 'ltr';
   output.lang = arabic ? 'ar' : 'en';
   const template = document.createElement('template');
