@@ -60,6 +60,9 @@ def run_chat(base: str, delay: float) -> list[dict]:
     rows = []
     for n, case in enumerate(cases, 1):
         payload = {"message": case["prompt"]}
+        # A prompt written without Arabic letters is sent as from the English interface.
+        if not any("؀" <= ch <= "ۿ" for ch in case["prompt"]):
+            payload["lang"] = "en"
         if case["mode"] == "quiz_helper":
             payload.update(mode="quiz_helper", context={"page": "quiz", "question_id": case["question_id"]})
         status, body, seconds = post(base, "/chat", payload)

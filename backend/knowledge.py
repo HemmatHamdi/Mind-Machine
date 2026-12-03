@@ -10,6 +10,11 @@ from pathlib import Path
 from guide import SOURCE_LINKS, pathway_evidence
 
 KNOWLEDGE_PATH = Path(__file__).with_name("data") / "knowledge.json"
+NO_EVIDENCE_REPLY_EN = (
+    "Good question, but I don't have a verified official source for it right now, and I don't "
+    "want to guess and give you wrong information. Please ask the school counsellor or check the "
+    "Ministry of Education website: https://moe.gov.eg/"
+)
 NO_EVIDENCE_REPLY = (
     "سؤال حلو، بس للأسف مش عندي مصدر رسمي متحقق منه يجاوبه دلوقتي، "
     "ومش عايز أخمّن وأقولك معلومة غلط. "
@@ -23,6 +28,11 @@ STOP_WORDS = set(
     "ينفع اقدر لو انت انتي معايا عندي عادي بعدين يعني طيب بقى كده ده دي دا اللي "
     "عشان علشان ولا او بس كمان برضه برضو احنا هو هي بتاع بتاعت حد حاجه ازاي قولي "
     "عاوزه عايزه محتاج نفسي ياريت لازم كام عدد بكالوريا مصريه".split()
+) | set(
+    # English filler words (English interface).
+    "is are am the a an what which who how can could do does did i my me you your we our of to in on at "
+    "for with and it this that there be will would should please tell about later any some much many "
+    "baccalaureate egyptian egypt".split()
 )
 _ARABIC_FOLD = str.maketrans({"ى": "ي", "ة": "ه", "أ": "ا", "إ": "ا", "آ": "ا", "ٱ": "ا", "ؤ": "و", "ئ": "ي"})
 
@@ -63,6 +73,19 @@ SYNONYMS = {
     "برمجه": ["حاسب"], "طب": ["طب", "حياه"], "هندسه": ["هندسه", "حاسب"], "فنون": ["اداب"],
     "جامعه": ["تنسيق", "جامعي"], "صيدله": ["كليات"], "كليه": ["كليات"],
     "الاعاب": ["رياضيه"], "العاب": ["رياضيه"], "غياب": ["غياب", "حضور"],
+    # English interface: English words → the Arabic vocabulary of the reviewed passages.
+    "subjects": ["مواد"], "subject": ["مواد"], "pathway": ["مسار"], "pathways": ["مسارات", "مسار"],
+    "business": ["اعمال"], "engineering": ["هندسه"], "computer": ["حاسب"], "medicine": ["طب"],
+    "arts": ["اداب", "فنون"], "humanities": ["اداب"], "grade": ["الصف"], "first": ["الاول"],
+    "second": ["الثاني"], "third": ["الثالث"], "exam": ["امتحان"], "exams": ["امتحانات", "امتحان"],
+    "fees": ["رسوم"], "fee": ["رسوم"], "free": ["مجاني", "مجانيه"], "pass": ["نجاح"], "passing": ["نجاح"],
+    "mark": ["درجه"], "marks": ["درجات"], "total": ["مجموع"], "score": ["مجموع"], "attendance": ["حضور", "غياب"],
+    "absence": ["غياب"], "transfer": ["تحويل"], "change": ["تغيير"], "project": ["مشروع"],
+    "financial": ["ماليه", "ثقافه"], "literacy": ["ثقافه"], "language": ["لغه"], "counselor": ["المرشد"],
+    "counsellor": ["المرشد"], "university": ["جامعي", "تنسيق"], "college": ["كليات"], "colleges": ["كليات"],
+    "admission": ["تنسيق"], "religion": ["دينيه"], "home": ["منازل"], "private": ["خاصه"], "schools": ["مدارس"],
+    "years": ["سنوات"], "dates": ["مواعيد"], "when": ["موعد", "مواعيد"],
+    "sick": ["عذر", "مرض"], "assessed": ["تقييم"], "assessment": ["تقييم"], "evaluated": ["تقييم"], "illness": ["عذر", "مرض"], "inclusion": ["الدمج"], "blind": ["مكفوفين"],
     "خاصه": ["خاصه"], "ماليه": ["ماليه"], "انجليزي": ["تعريب"],
 }
 
@@ -160,7 +183,8 @@ class KnowledgeBase:
             overlap = query & document.keys()
             if short_query:
                 alias_match = (1.0 if allow_short_alias
-                               and any(original == alias for alias in aliases) else 0.0)
+                               and any(original == alias or (len(alias) == 1 and alias <= query)
+                                       for alias in aliases) else 0.0)
                 body_match = False   # one word is too ambiguous for body matching
             else:
                 # Match one complete intent, never a bag of terms from unrelated aliases.
@@ -194,6 +218,9 @@ class KnowledgeBase:
 
 def cited_reply(reply: str, passages: list[dict]) -> str:
     by_id = {passage["id"]: passage for passage in passages}
+    # Square brackets around Arabic words (e.g. an Arabic name inside an English answer)
+    # are not citations: turn them into round brackets before checking.
+    reply = re.sub(r"\[([^\[\]\n]*[\u0600-\u06FF][^\[\]\n]*)\]", r"(\1)", reply)
     # Models sometimes group citations: "[S1, BAC_X]" → "[S1][BAC_X]".
     reply = re.sub(
         r"\[([^\[\]\n]+)\]",
