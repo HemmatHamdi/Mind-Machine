@@ -16,8 +16,10 @@ function openTab(name, focus) {
     $("panel-" + t).hidden = !on;
   });
   document.body.classList.toggle("chat-mode", name === "chat");
+  // Moving with the arrow keys keeps focus on the tabs, so the next arrow still switches tabs.
+  // A click on «اسأل مساري» puts the cursor straight in the message box.
   if (focus) $("tab-" + name).focus();
-  if (name === "chat") $("msg").focus();
+  else if (name === "chat") $("msg").focus();
   helperSync();
   if (location.hash !== "#" + name) history.replaceState(null, "", "#" + name);
 }
@@ -27,6 +29,7 @@ TABS.forEach((t, i) => {
   tab.onkeydown = (e) => {
     const step = (EN ? { ArrowRight: 1, ArrowLeft: -1 } : { ArrowLeft: 1, ArrowRight: -1 })[e.key]; // next = reading direction
     if (step) { e.preventDefault(); openTab(TABS[(i + step + TABS.length) % TABS.length], true); }
+    else if (e.key === "Home" || e.key === "End") { e.preventDefault(); openTab(TABS[e.key === "Home" ? 0 : TABS.length - 1], true); }
   };
 });
 
