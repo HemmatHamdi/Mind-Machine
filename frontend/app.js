@@ -223,12 +223,38 @@ async function applyPriority() {
 $("priority").addEventListener("change", applyPriority);
 
 // Anonymous ratings for the team to review: no name and no question text are sent.
+// Each rating goes to the server log and, when RATINGS_URL is set, to the "Ratings" tab of the Google Sheet.
+const RATE_KEY = "masari_ratings_v1";
+const ratingsUrl = () => (typeof MASARI_CONFIG !== "undefined" && MASARI_CONFIG.RATINGS_URL) || "";
 function postFeedback(item) {
+  const full = { lang: LANG, reason: "", reply: "", top: "", ...item };
   fetch("/feedback", {
-    method: "POST", headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ lang: LANG, reason: "", reply: "", top: "", ...item }),
+    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(full),
   }).catch(() => { /* best effort */ });
+  if (!ratingsUrl()) return;
+  const rid = Array.from(crypto.getRandomValues(new Uint8Array(10)), (b) => (b % 36).toString(36)).join("");
+  const entry = { rid, body: JSON.stringify({ v: 2, rid, ...full }), sent: false };
+  // A shared-device session keeps nothing on the device, so the rating is sent once without a retry queue.
+  if (privateMode) { sendQueued(ratingsUrl(), [entry], () => {}); return; }
+  writeQueue(RATE_KEY, [...readQueue(RATE_KEY), entry]);
+  flushRatings();
 }
+const flushRatings = () => sendQueued(ratingsUrl(), readQueue(RATE_KEY).filter((x) => !x.sent),
+  (rid) => writeQueue(RATE_KEY, readQueue(RATE_KEY).map((x) => (x.rid === rid ? { ...x, sent: true } : x))));
+
+// Saved items are sent as text/plain (no CORS preflight); "ok" or "bad" from the script means it was handled.
+async function sendQueued(url, list, markSent) {
+  if (!url) return;
+  for (const item of list) {
+    try {
+      const r = await fetch(url, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: item.body, keepalive: true });
+      const t = (await r.text()).trim();
+      if (t === "ok" || t === "bad") markSent(item.rid);
+    } catch (e) { /* retried on next load */ }
+  }
+}
+function readQueue(key) { if (privateMode) return []; try { return JSON.parse(localStorage.getItem(key) || "[]"); } catch (e) { return []; } }
+function writeQueue(key, list) { if (privateMode) return; try { localStorage.setItem(key, JSON.stringify(list)); } catch (e) { /* storage blocked */ } }
 
 /* ---------- feedback ("رأيك يهمنا") ---------- */
 const FIT = ["هو بالظبط", "قريب منه", "بعيد شوية", "مسار تاني كان أحسن"];
@@ -285,20 +311,10 @@ function setupFeedback() {
 
 const FB_KEY = "masari_feedback_v1";
 const feedbackUrl = () => (typeof MASARI_CONFIG !== "undefined" && MASARI_CONFIG.FEEDBACK_URL) || "";
-function readSaved() { if (privateMode) return []; try { return JSON.parse(localStorage.getItem(FB_KEY) || "[]"); } catch (e) { return []; } }
-function writeSaved(list) { if (privateMode) return; try { localStorage.setItem(FB_KEY, JSON.stringify(list)); } catch (e) { /* storage blocked */ } }
-
-async function flushFeedback() {
-  const url = feedbackUrl();
-  if (!url) return;
-  for (const item of readSaved().filter((x) => !x.sent)) {
-    try {
-      const r = await fetch(url, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: item.body, keepalive: true });
-      const t = (await r.text()).trim();
-      if (t === "ok" || t === "bad") writeSaved(readSaved().map((x) => (x.rid === item.rid ? { ...x, sent: true } : x)));
-    } catch (e) { /* retried on next load */ }
-  }
-}
+const readSaved = () => readQueue(FB_KEY);
+const writeSaved = (list) => writeQueue(FB_KEY, list);
+const flushFeedback = () => sendQueued(feedbackUrl(), readSaved().filter((x) => !x.sent),
+  (rid) => writeSaved(readSaved().map((x) => (x.rid === rid ? { ...x, sent: true } : x))));
 
 function sendFeedback() {
   const st = $("fb-status");
@@ -1000,7 +1016,7 @@ $("clear-chat").onclick = () => {
     return;
   }
   if (!confirm(tr("تمسح المحادثات ونتيجة الميول والتعليقات المحفوظة في المتصفح ده؟", "Delete the chats, interests result, notes and feedback saved in this browser?"))) return;
-  [DB_KEY, OLD_KEY, PROFILE_KEY, FB_KEY, NOTES_KEY].forEach((key) => localStorage.removeItem(key));
+  [DB_KEY, OLD_KEY, PROFILE_KEY, FB_KEY, RATE_KEY, NOTES_KEY].forEach((key) => localStorage.removeItem(key));
   location.reload();
 };
 if (privateMode) {
@@ -1092,3 +1108,4 @@ loadComparison().catch(() => {
 loadSources().catch(() => { $("sources").replaceChildren(el("li", "", tr("مقدرناش نحمّل المصادر دلوقتي.", "We couldn't load the sources right now."))); });
 openTab(TABS.includes(location.hash.slice(1)) ? location.hash.slice(1) : "interests");
 flushFeedback();
+flushRatings();

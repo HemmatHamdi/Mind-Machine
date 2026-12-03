@@ -101,7 +101,7 @@ designed so the **final choice always stays with the student and their family**.
 - Understands **colloquial spelling** (e.g. *"ايه الفرق بين مسار هندسه ومسار اعمال"*).
 - Under every reply: **«قولها أبسط»** rewrites it in simpler words (no new facts), **«📌 احفظ في ملاحظاتي»**
   saves it, and **👍 / 👎** rate it; 👎 asks for an optional reason. Ratings are stored anonymously by the
-  server (`POST /feedback`, no question text) for the team to review.
+  server (`POST /feedback`, no question text) and, when `RATINGS_URL` is set, in the Google Sheet's "Ratings" tab.
 - **Never goes dark:** if Gemini is unavailable (free quota used up, timeout, outage), the chat and the helper
   automatically answer from the reviewed passages, small-talk replies, and built-in question explanations,
   with a short note that the AI is temporarily unavailable.
@@ -221,7 +221,9 @@ All settings live in `backend/.env` (ignored by git, so **never commit your key*
 | `CHAT_RATE_LIMIT_WINDOW_SECONDS` | `60` | …per this many seconds |
 
 Optional: to collect the anonymous quiz feedback in a Google Sheet, put your Apps Script web-app URL in
-`frontend/config.js` (`FEEDBACK_URL`).
+`frontend/config.js` (`FEEDBACK_URL`). To also get the 👍/👎 ratings and their reasons in the Sheet, deploy
+[`docs/apps-script/Ratings.gs`](docs/apps-script/Ratings.gs) as a web app (steps at the top of the file) and put
+its URL in `RATINGS_URL`. Unsent ratings wait in the browser and are retried on the next visit.
 
 ---
 
