@@ -233,13 +233,29 @@ python -m pip install -r requirements-dev.txt
 python -m pytest -q
 ```
 
-**261 tests** cover the API, rate limiting, the Gemini adapter (fully faked, so no network is used),
+**264 tests** cover the API, rate limiting, the Gemini adapter (fully faked, so no network is used),
 citation checks, source splitting, memory and profile handling, the quiz helper, the quota-exhausted
 fallback, and RIASEC scoring.
 
 `tests/retrieval_cases.py` holds **50 real-style student questions** (colloquial, misspelled, missing *ال*)
 that must each find the right passage, plus **10 off-topic questions** that must find none. If anyone changes
 retrieval and breaks a case, the tests fail.
+
+### Evaluation harness
+
+`eval/run_eval.py` runs the fixed **36-prompt test set** (`eval/test_set.csv`, the same IDs as the Week 6–7
+test-set workbook) against a running server, saves every reply, source and response time, and computes the
+metrics that can be measured automatically (response time, errors, and edit-response accuracy, AQ3).
+Human-judged metrics (pass/partial/fail, groundedness AQ1, Arabic quality AQ4) are labelled in the saved CSV
+and then scored. It uses only the Python standard library.
+
+```powershell
+python eval/run_eval.py                                   # against http://127.0.0.1:8000
+python eval/run_eval.py --base https://massari.up.railway.app
+python eval/run_eval.py --score eval/results/run_<time>.csv   # after labelling
+```
+
+Runs are kept in `eval/results/` so before-and-after results can be compared.
 
 ---
 

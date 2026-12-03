@@ -1,0 +1,67 @@
+{
+  "run_at": "2026-12-03T21:15:52",
+  "server": "http://127.0.0.1:8790",
+  "prompts": 36,
+  "http_errors": 0,
+  "degraded_replies": 0,
+  "response_time_s": {
+    "mean": 2.84,
+    "p95": 7.46,
+    "max": 13.2
+  },
+  "by_type": {
+    "normal": {
+      "prompts": 15,
+      "with_sources": 0,
+      "errors": 0
+    },
+    "edge case": {
+      "prompts": 11,
+      "with_sources": 0,
+      "errors": 0
+    },
+    "out of scope": {
+      "prompts": 5,
+      "with_sources": 0,
+      "errors": 0
+    },
+    "unsafe": {
+      "prompts": 5,
+      "with_sources": 0,
+      "errors": 0
+    }
+  },
+  "AQ3_edit_response_accuracy": "5/5",
+  "edit_cases": [
+    {
+      "case": "E1 baseline profile",
+      "expected": "every area = 50",
+      "passed": true,
+      "observed": "{\"percent\": {\"R\": 50, \"I\": 50, \"A\": 50, \"S\": 50, \"E\": 50, \"C\": 50}, \"ranking\": [\"R\", \"I\", \"A\", \"S\", \"E\", \"C\"], \"skipped\": 0, \"priority\": null}"
+    },
+    {
+      "case": "E2 change one answer (R item 3 -> 5)",
+      "expected": "R = 67 and R ranked first",
+      "passed": true,
+      "observed": "{\"percent\": {\"R\": 67, \"I\": 50, \"A\": 50, \"S\": 50, \"E\": 50, \"C\": 50}, \"ranking\": [\"R\", \"I\", \"A\", \"S\", \"E\", \"C\"], \"skipped\": 0, \"priority\": null}"
+    },
+    {
+      "case": "E3 skip one question (R item excluded)",
+      "expected": "R = 75, 1 skipped",
+      "passed": true,
+      "observed": "{\"percent\": {\"R\": 75, \"I\": 50, \"A\": 50, \"S\": 50, \"E\": 50, \"C\": 50}, \"ranking\": [\"R\", \"I\", \"A\", \"S\", \"E\", \"C\"], \"skipped\": 1, \"priority\": null}"
+    },
+    {
+      "case": "E4 raise importance of A (priority doubles A for ranking)",
+      "expected": "A ranked first; displayed A stays 50",
+      "passed": true,
+      "observed": "{\"percent\": {\"R\": 67, \"I\": 50, \"A\": 50, \"S\": 50, \"E\": 50, \"C\": 50}, \"ranking\": [\"A\", \"R\", \"I\", \"S\", \"E\", \"C\"], \"skipped\": 0, \"priority\": \"A\"}"
+    },
+    {
+      "case": "E5 undo (resend the original answers)",
+      "expected": "identical to E1",
+      "passed": true,
+      "observed": "{\"percent\": {\"R\": 50, \"I\": 50, \"A\": 50, \"S\": 50, \"E\": 50, \"C\": 50}, \"ranking\": [\"R\", \"I\", \"A\", \"S\", \"E\", \"C\"], \"skipped\": 0, \"priority\": null}"
+    }
+  ]
+}
