@@ -140,11 +140,6 @@ body.chat-mode{height:100vh;height:100dvh;overflow:hidden;display:flex;flex-dire
 .side-head{display:flex;align-items:center;gap:8px;color:var(--ink);font-size:1.1rem}
 .side-logo{height:34px;width:auto}
 .side-close{margin-inline-start:auto;width:36px;height:36px;border-radius:50%;border:0;background:#fff6f4;color:#b3261e;font-weight:800;cursor:pointer}
-.side-tabs{display:grid;gap:4px}
-.side-item{display:flex;align-items:center;gap:12px;width:100%;font:inherit;font-size:1rem;font-weight:600;color:#2c3755;background:transparent;border:0;border-radius:12px;padding:.7rem .8rem;cursor:pointer;text-align:start}
-.side-item svg{width:22px;height:22px;flex:none}
-.side-item:hover{background:var(--soft)}
-.side-item[aria-current]{background:var(--soft);color:var(--accent)}
 .side-slot:empty{display:none}
 .side-slot{display:flex;flex-direction:column;align-items:flex-start;gap:10px;padding-top:12px;border-top:1px solid var(--line)}
 .side-slot .top-actions{flex-direction:column;align-items:flex-start;gap:8px}
@@ -154,18 +149,13 @@ body.chat-mode{height:100vh;height:100dvh;overflow:hidden;display:flex;flex-dire
 #tools-toggle.close-x{color:#b3261e;border-color:#f0b8b2;background:#fff6f4;font-weight:800;min-width:2.4rem}
 .tools-more{display:contents}
 @media (max-width:560px){
-  /* phone header on Interests and Sources: brand + actions on one line, tabs on the next */
-  .top-inner{flex-wrap:wrap;padding:6px 10px;gap:6px 8px;min-height:0}
-  .brand{order:1;gap:6px}.brand small{display:none}.brand b{font-size:1.05rem}
-  .brand-logo{height:34px}
-  .top-actions{order:2}.top-actions .mini{padding:.2rem .65rem;font-size:.78rem}
-  .tabs{order:3;width:100%;justify-content:space-between;padding:3px}.tab{flex:1;padding:.3rem .4rem;font-size:.86rem}
-  :root{--top-h:88px}
-  /* phone chat: no bar, only the sidebar button on the page; tabs and tools live in the sidebar */
-  .chat-mode .top-inner{flex-wrap:nowrap;justify-content:flex-start;padding:4px 6px;gap:8px}
-  .chat-mode .menu-btn{display:grid}
-  .chat-mode .tabs,.chat-mode .brand{display:none}
-  .chat-mode .top{background:transparent;-webkit-backdrop-filter:none;backdrop-filter:none;border-bottom:0}
+  /* phone header, same on every tab: one slim row = sidebar button + the three tabs.
+     The logo and the secondary tools (notes, language, chat options) live in the sidebar. */
+  .top-inner{flex-wrap:nowrap;justify-content:flex-start;padding:4px 8px;gap:6px;min-height:0}
+  .brand{display:none}
+  .menu-btn{display:grid;width:38px;height:38px}
+  .tabs{flex:1;justify-content:space-between;padding:3px}.tab{flex:1;padding:.3rem .3rem;font-size:.85rem}
+  :root{--top-h:48px}
   .suggestions{grid-template-columns:1fr}
   .hero{padding:24px 20px}
   /* chat: clean screen like a phone chat app, composer only at the bottom */
