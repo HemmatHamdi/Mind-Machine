@@ -69,7 +69,7 @@ const STATIC_EN = [
   ["#clear-chat", "text", "Delete saved data"],
   [".saved-note", "text", "🔒 Your chats are saved only on this device, and Masari remembers them"],
   ["#new-chat", "text", "＋ New chat"],
-  ["#tools-toggle", "text", "⋯ Options"],
+  ["#tools-toggle", "text", "Options"],
   ["label[for=msg]", "text", "Your question"],
   ["#msg", "placeholder", "Type your question here..."],
   ["#send", "aria-label", "Send"],

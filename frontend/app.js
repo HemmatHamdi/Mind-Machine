@@ -1028,7 +1028,13 @@ $("clear-chat").onclick = () => {
 // On phones the chat options sit behind one button so the messages get the screen.
 $("tools-toggle").onclick = () => {
   const open = $("tools-more").classList.toggle("open");
-  $("tools-toggle").setAttribute("aria-expanded", String(open));
+  const btn = $("tools-toggle");
+  btn.setAttribute("aria-expanded", String(open));
+  btn.classList.toggle("close-x", open);
+  // Open: a red ✕ shows where to close the options; closed: the word "Options".
+  btn.textContent = open ? "✕" : tr("خيارات", "Options");
+  if (open) btn.setAttribute("aria-label", tr("اقفل الخيارات", "Close options"));
+  else btn.removeAttribute("aria-label");
 };
 if (privateMode) {
   document.querySelector(".saved-note").textContent = tr("جلسة مؤقتة. المحادثات السابقة مش متاحة هنا.", "Temporary session. Earlier chats are not available here.");

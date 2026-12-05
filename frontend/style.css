@@ -128,6 +128,7 @@ body.chat-mode{height:100vh;height:100dvh;overflow:hidden;display:flex;flex-dire
 .disclaimer{max-width:46rem;margin:6px auto 0;text-align:center;font-size:.78rem;color:var(--muted)}
 
 #tools-toggle{display:none}
+#tools-toggle.close-x{color:#b3261e;border-color:#f0b8b2;background:#fff6f4;font-weight:800;min-width:2.4rem}
 .tools-more{display:contents}
 @media (max-width:560px){
   /* compact header: brand + actions on one line, tabs on the next */
