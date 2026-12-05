@@ -151,12 +151,14 @@ function saveProfile() {
 function pathRow(name, value, first) {
   const r = el("div", "row" + (first ? " first" : ""));
   const t = el("div", "t");
-  t.append(el("b", "", name));
-  const tr = el("div", "track");
+  const pct = Math.round(value * 100);
+  // The percentage is shown next to the bar so the student can compare exact values.
+  t.append(el("b", "", name), el("span", "pct", "\u2066" + pct + "%\u2069"));
+  const track = el("div", "track");
   const i = el("i");
-  i.style.width = Math.round(value * 100) + "%";
-  tr.append(i);
-  r.append(t, tr);
+  i.style.width = pct + "%";
+  track.append(i);
+  r.append(t, track);
   return r;
 }
 
@@ -173,6 +175,7 @@ function renderResult() {
   Object.entries(s.scores).sort((a, b) => b[1] - a[1])
     .forEach(([n, v], k) => rp.append(pathRow(pathName(n), v, k === 0)));
   let note = tr("ده اقتراح من نظرية عامة (Holland)، مش قاعدة رسمية ولا متحقق منها في مصر. لو غيّرت إجاباتك النتيجة ممكن تتغير.", "This suggestion comes from a general theory (Holland). It is not an official rule and has not been verified in Egypt. If you change your answers, the result may change.");
+  note += tr(" النسبة جنب كل مسار هي مدى تطابق أبرز اهتماماتك مع المسار، مش احتمال نجاحك فيه.", " The percentage next to each pathway is how closely your top interests match it, not your chance of succeeding in it.");
   if (current.result.tie_broken_by_fixed_order) note += tr(" فيه تعادل في بعض الدرجات، فالترتيب بينهم بالترتيب الثابت RIASEC.", " Some scores are tied, so they are ordered by the fixed RIASEC order.");
   const interests = result.ranking.slice(0, 3);
   note += tr(" أبرز الاهتمامات اللي دخلت في المقارنة: ", " Top interests used in the match: ") + interests.map((type) => typeName(type, types)).join(tr("، ", ", ")) + ".";
@@ -1021,6 +1024,11 @@ $("clear-chat").onclick = () => {
   if (!confirm(tr("تمسح المحادثات ونتيجة الميول والتعليقات المحفوظة في المتصفح ده؟", "Delete the chats, interests result, notes and feedback saved in this browser?"))) return;
   [DB_KEY, OLD_KEY, PROFILE_KEY, FB_KEY, RATE_KEY, NOTES_KEY].forEach((key) => localStorage.removeItem(key));
   location.reload();
+};
+// On phones the chat options sit behind one button so the messages get the screen.
+$("tools-toggle").onclick = () => {
+  const open = $("tools-more").classList.toggle("open");
+  $("tools-toggle").setAttribute("aria-expanded", String(open));
 };
 if (privateMode) {
   document.querySelector(".saved-note").textContent = tr("جلسة مؤقتة. المحادثات السابقة مش متاحة هنا.", "Temporary session. Earlier chats are not available here.");
