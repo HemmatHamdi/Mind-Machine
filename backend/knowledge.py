@@ -11,14 +11,14 @@ from guide import SOURCE_LINKS, pathway_evidence
 
 KNOWLEDGE_PATH = Path(__file__).with_name("data") / "knowledge.json"
 NO_EVIDENCE_REPLY_EN = (
-    "Good question, but I don't have a verified official source for it right now, and I don't "
-    "want to guess and give you wrong information. Please ask the school counsellor or check the "
-    "Ministry of Education website: https://moe.gov.eg/"
+    "Good question, but I couldn't find the answer in Masari's reviewed sources, and I don't want "
+    "to guess and give you wrong information. Please ask the school counsellor or check the Ministry "
+    "of Education website (link below): https://moe.gov.eg/"
 )
 NO_EVIDENCE_REPLY = (
-    "سؤال حلو، بس للأسف مش عندي مصدر رسمي متحقق منه يجاوبه دلوقتي، "
+    "سؤال حلو، بس للأسف مش لاقي إجابته في المصادر المراجَعة عندي، "
     "ومش عايز أخمّن وأقولك معلومة غلط. "
-    "الأفضل تسأل المرشد التعليمي في مدرستك أو تراجع موقع وزارة التربية والتعليم: "
+    "الأفضل تسأل المرشد التعليمي في مدرستك أو تراجع موقع وزارة التربية والتعليم (اللينك تحت): "
     "https://moe.gov.eg/"
 )
 STOP_WORDS = set(
