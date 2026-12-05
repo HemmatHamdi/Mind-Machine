@@ -408,6 +408,34 @@ def test_pathway_short_names_find_the_subject_table(question, expected):
     assert {r.split("|")[1].strip() for r in rows} == expected
 
 
+ALL_PATHWAYS = {"الطب وعلوم الحياة", "الهندسة وعلوم الحاسب", "الأعمال", "الآداب والفنون"}
+
+
+@pytest.mark.parametrize("question", [
+    "What are the Baccalaureate pathways?",
+    "What are the pathways?",
+    "Which tracks are there in the Egyptian Baccalaureate?",
+    "ايه مسارات البكالوريا؟",
+])
+def test_general_pathway_questions_get_all_four_pathways(question):
+    # The English interface skips the Arabic local replies, so the model needs this as evidence.
+    from guide import pathway_evidence
+
+    rows = pathway_evidence(question)[0]["text"].splitlines()[2:]
+    assert {r.split("|")[1].strip() for r in rows} == ALL_PATHWAYS
+
+
+@pytest.mark.parametrize("question", [
+    "What are the pathways and university admission?",
+    "Which college can I join from the pathways?",
+    "What is the weather today?",
+])
+def test_pathway_table_is_not_used_for_admission_or_unrelated_questions(question):
+    from guide import pathway_evidence
+
+    assert pathway_evidence(question) == []
+
+
 from tests.retrieval_cases import CASES, NEGATIVE  # noqa: E402
 
 

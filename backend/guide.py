@@ -294,15 +294,20 @@ def mentions_pathway(name: str, folded_text: str) -> bool:
 
 
 def pathway_evidence(question: str) -> list[dict]:
-    """Use the reviewed secondary copy for school subject comparisons only."""
+    """Use the reviewed secondary copy for school subject comparisons and for the list of pathways."""
     text = normalize_arabic(question).replace("ة", "ه")
-    if not re.search(r"قارن|مقارن|فرق|مواد|ماده|اختار|اختيار|انسب|احسن|المرشد|بيدرس|بندرس|هدرس|ندرس|يدرس|بدرس|فيه|ولا"
-                     r"|subject|compar|differen|study|studies|choose|better|\bvs\b|\bor\b", text):
+    # "What are the pathways?" in either language: the table lists all four, so it answers that too.
+    # (The Arabic interface answers it locally; the English one needs it as evidence for the model.)
+    general = re.search(r"مسارات|\bpathways\b|\btracks\b|\bstreams\b", text) is not None
+    if not general and not re.search(r"قارن|مقارن|فرق|مواد|ماده|اختار|اختيار|انسب|احسن|المرشد|بيدرس|بندرس|هدرس|ندرس|يدرس|بدرس|فيه|ولا"
+                                     r"|subject|compar|differen|study|studies|choose|better|\bvs\b|\bor\b", text):
         return []
-    if re.search(r"كلي[ةه]|جامع[ةهي]|تنسيق|قبول|مجموع", text):
+    if re.search(r"كلي[ةه]|جامع[ةهي]|تنسيق|قبول|مجموع|universit|college|faculty|admission", text):
         return []
     rows = SUBJECT_TABLE.splitlines()
     selected = [row for row in rows[2:] if mentions_pathway(row.split("|")[1].strip(), text)]
+    if not selected and general:
+        selected = rows[2:]
     if not selected:
         return []
     return [{

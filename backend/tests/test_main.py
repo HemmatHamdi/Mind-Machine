@@ -118,7 +118,7 @@ class QuotaGenerator:
 @pytest.mark.parametrize(("payload", "expected"), [
     ({"message": "تقييم الثقافة المالية"}, "الثقافة المالية"),            # answered from the passage
     ({"message": "إنت عامل إيه؟"}, "أنا تمام"),                          # friendly small talk
-    ({"message": "فين كوكب زحل؟"}, "مش عندي مصدر رسمي"),                 # honest no-source reply
+    ({"message": "فين كوكب زحل؟"}, "مش لاقي إجابته"),                 # honest no-source reply
     ({"message": "يعني إيه السؤال ده؟", "mode": "quiz_helper",
       "context": {"page": "quiz", "question_id": "INT1"}}, "السؤال رقم 1"),  # helper explanation
 ])
