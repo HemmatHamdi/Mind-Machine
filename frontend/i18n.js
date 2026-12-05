@@ -51,6 +51,7 @@ const STATIC_EN = [
   ["#quiz-pause", "text", "Pause"],
   ["#quiz-confirm", "text", "Show tentative result"],
   ["#r-paths-title", "text", "Suggested pathways in order"],
+  ["#explain-result", "text", "🤔 Why did I get these pathways?"],
   ["#edit", "text", "Edit answers"],
   ["#undo", "text", "Back to the result before the edit"],
   ["#feedback > h2", "text", "Your opinion matters (optional)"],

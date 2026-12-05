@@ -14,7 +14,8 @@
     "The source is a US college-counseling table. It does not name its own original data source.",
     "US majors are matched to Egyptian pathways by our own grouping, which no Egyptian authority has checked.",
     "Our 18-item questionnaire is short (3 items per type).",
-    "This is a general-theory suggestion, not a validated Egypt-specific rule."
+    "This is a general-theory suggestion, not a validated Egypt-specific rule.",
+    "In user tests (December 2026), a student heading for engineering who disliked the machine-work questions got Engineering last, and a business student got Medicine first. The hands-on items are about factory machines, so they do not capture every reason students like engineering."
   ],
   "pathways": {
     "مسار الطب وعلوم الحياة": [
@@ -217,6 +218,7 @@
   "limits_ar": [
     "الجدول من مرشد جامعي أمريكي ومش مذكور فيه مصدر بياناته الأصلي.",
     "ربطنا التخصصات الأمريكية بالمسارات المصرية بتجميع من عندنا ومفيش جهة مصرية راجعته.",
-    "الاستبيان قصير (3 أسئلة لكل نوع)."
+    "الاستبيان قصير (3 أسئلة لكل نوع).",
+    "في اختبارات المستخدمين (ديسمبر 2026)، طالب ناوي على الهندسة ومش بيحب أسئلة شغل المكن طلعله مسار الهندسة الأخير، وطالب أعمال طلعله الطب الأول. أسئلة الشغل العملي عن مكن المصانع، فمش بتغطي كل أسباب حب الهندسة."
   ]
 }

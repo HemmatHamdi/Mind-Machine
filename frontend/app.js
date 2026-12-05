@@ -208,6 +208,23 @@ function renderResult() {
     el("p", "", s.close ? tr("المسارات المقترحة ليك (متقاربين):", "Suggested pathways for you (close together):") : tr("المسار المقترح ليك:", "Suggested pathway for you:")),
     el("div", "big", (s.close ? s.nearest : [s.nearest[0]]).map(pathName).join(" / ")),
   );
+  // Few answers: say so at the top, with a direct way to finish the questions.
+  const total = items.length || 18;
+  if (result.answered < total) {
+    const warn = el("div", "tentative");
+    warn.append(el("p", "", tr(`⚠ نتيجة مبدئية: جاوبت ${result.answered} من ${total} سؤال بس. كمّل الأسئلة عشان النتيجة تبقى أدق.`,
+      `⚠ Tentative result: you answered only ${result.answered} of ${total} questions. Finish them for a more accurate result.`)));
+    const go = el("button", "btn", tr("كمّل الأسئلة", "Finish the questions"));
+    go.type = "button";
+    go.onclick = () => { const k = items.findIndex((item) => !(item.id in answers)); idx = k < 0 ? 0 : k; startQuiz(); };
+    warn.append(go);
+    head.prepend(warn);
+  }
+  // The chosen priority (not the answers) moved a different pathway to first place.
+  if (result.priority && result.first_without_priority && result.first_without_priority !== s.nearest[0]) {
+    head.append(el("p", "priority-changed", tr(`المسار الأول اتغيّر من «${pathName(result.first_without_priority)}» لـ«${pathName(s.nearest[0])}» بسبب الاهتمام اللي اخترته إنه الأهم، مش بسبب إجاباتك.`,
+      `The first pathway changed from "${pathName(result.first_without_priority)}" to "${pathName(s.nearest[0])}" because of the interest you chose as most important, not because of your answers.`)));
+  }
   const rp = $("r-paths");
   rp.replaceChildren();
   Object.entries(s.scores).sort((a, b) => b[1] - a[1])
@@ -778,7 +795,7 @@ const CHAT_STEPS = EN ? ["Thinking about your question…", "Searching the revie
   : ["بفكر في سؤالك…", "بدوّر في المصادر المراجَعة…", "بتأكد من المعلومة…", "بكتب الإجابة…"];
 const SENDING = tr("بنبعت سؤالك…", "Sending your question…");
 
-async function ask(text) {
+async function ask(text, extra = {}, steps = CHAT_STEPS) {
   text = text.trim();
   if (!text || busy) return;
   busy = true;
@@ -787,12 +804,12 @@ async function ask(text) {
   const submittedDraft = msg.value.trim() === text ? msg.value : "";
   const userRow = addMessage("user", text).closest(".msg");
   const wait = addMessage("bot", undefined, "pending");
-  const stopThinking = startThinking(wait, CHAT_STEPS);
+  const stopThinking = startThinking(wait, steps);
   const row = wait.closest(".msg");
   try {
     const res = await fetch("/chat", {
       method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ message: text, history: conversation(), memory: memory(), profile: store.get(PROFILE_KEY, null) || undefined, lang: LANG }),
+      body: JSON.stringify({ message: text, history: conversation(), memory: memory(), profile: store.get(PROFILE_KEY, null) || undefined, lang: LANG, ...extra }),
     });
     const body = await res.json().catch(() => ({}));
     const seconds = stopThinking();
@@ -841,6 +858,19 @@ $("composer").onsubmit = (e) => { e.preventDefault(); ask(msg.value); };
 document.querySelectorAll(".sugg").forEach((b) => (b.onclick = () => ask(b.textContent)));
 $("new-chat").onclick = newChat;
 restoreChat();
+
+// «ليه طلعلي المسارات دي؟»: opens the chat and asks Masari to explain this exact result.
+// The answers are sent (not the result), so the server explains with the same scoring rules.
+const EXPLAIN_STEPS = EN ? ["Reading your result…", "Looking at your answers…", "Writing the explanation…"]
+  : ["بقرا نتيجتك…", "ببص على إجاباتك…", "بكتب الشرح…"];
+$("explain-result").onclick = () => {
+  if (!current?.result) return;
+  openTab("chat");
+  if (busy) { $("chat-status").textContent = tr("استنى الرد الحالي يخلص الأول.", "Wait for the current reply to finish first."); return; }
+  ask(tr("ليه طلعلي المسارات دي بالترتيب ده؟", "Why did I get these pathways in this order?"),
+    { mode: "explain_result", result: { answers: current.answers, skipped: current.skipped, priority: current.priority || null } },
+    EXPLAIN_STEPS);
+};
 
 /* ======================= Floating helper (robot ball + mini chat) =======================
    Shown on the interests and sources tabs, hidden on the main chat tab. The ball can be
