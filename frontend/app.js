@@ -16,6 +16,7 @@ function openTab(name, focus) {
     $("panel-" + t).hidden = !on;
   });
   document.body.classList.toggle("chat-mode", name === "chat");
+  placeControls();   // the phone sidebar is only used on the chat tab
   // Moving with the arrow keys keeps focus on the tabs, so the next arrow still switches tabs.
   // A click on «اسأل مساري» puts the cursor straight in the message box.
   if (focus) $("tab-" + name).focus();
@@ -40,7 +41,7 @@ const phone = matchMedia("(max-width:560px)");
 const side = $("side-nav"), sideBackdrop = $("side-backdrop"), menuBtn = $("menu-btn");
 function placeControls() {
   const actions = document.querySelector(".top-actions");
-  if (phone.matches) {
+  if (phone.matches && document.body.classList.contains("chat-mode")) {
     $("side-actions").append(actions);
     $("side-chat-tools").append($("new-chat"), $("tools-more"));
   } else {

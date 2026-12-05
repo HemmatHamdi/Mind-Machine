@@ -154,15 +154,18 @@ body.chat-mode{height:100vh;height:100dvh;overflow:hidden;display:flex;flex-dire
 #tools-toggle.close-x{color:#b3261e;border-color:#f0b8b2;background:#fff6f4;font-weight:800;min-width:2.4rem}
 .tools-more{display:contents}
 @media (max-width:560px){
-  /* phone header: menu button + name only; tabs and tools live in the sidebar */
-  .top-inner{flex-wrap:nowrap;justify-content:flex-start;padding:6px 10px;gap:8px;min-height:0}
-  .menu-btn{display:grid}
-  .tabs{display:none}
-  /* no bar on phones: only the menu button, sitting on the page itself */
-  .brand{display:none}
-  :root{--top-h:48px}
-  .top{background:transparent;-webkit-backdrop-filter:none;backdrop-filter:none;border-bottom:0}
-  .top-inner{padding:4px 6px}
+  /* phone header on Interests and Sources: brand + actions on one line, tabs on the next */
+  .top-inner{flex-wrap:wrap;padding:6px 10px;gap:6px 8px;min-height:0}
+  .brand{order:1;gap:6px}.brand small{display:none}.brand b{font-size:1.05rem}
+  .brand-logo{height:34px}
+  .top-actions{order:2}.top-actions .mini{padding:.2rem .65rem;font-size:.78rem}
+  .tabs{order:3;width:100%;justify-content:space-between;padding:3px}.tab{flex:1;padding:.3rem .4rem;font-size:.86rem}
+  :root{--top-h:88px}
+  /* phone chat: no bar, only the sidebar button on the page; tabs and tools live in the sidebar */
+  .chat-mode .top-inner{flex-wrap:nowrap;justify-content:flex-start;padding:4px 6px;gap:8px}
+  .chat-mode .menu-btn{display:grid}
+  .chat-mode .tabs,.chat-mode .brand{display:none}
+  .chat-mode .top{background:transparent;-webkit-backdrop-filter:none;backdrop-filter:none;border-bottom:0}
   .suggestions{grid-template-columns:1fr}
   .hero{padding:24px 20px}
   /* chat: clean screen like a phone chat app, composer only at the bottom */
