@@ -14,7 +14,7 @@ Open the app in your browser and start with the interests quiz. No installation 
 ![Python](https://img.shields.io/badge/Python-3.12-3a5bd9?logo=python&logoColor=white)
 ![FastAPI](https://img.shields.io/badge/FastAPI-0.115+-14213d?logo=fastapi&logoColor=white)
 ![Gemini](https://img.shields.io/badge/Gemini-3.5%20Flash--Lite-6fa8ff?logo=googlegemini&logoColor=white)
-![Tests](https://img.shields.io/badge/tests-279%20passing-1f7a4d)
+![Tests](https://img.shields.io/badge/tests-286%20passing-1f7a4d)
 ![Language](https://img.shields.io/badge/UI-Arabic%20(RTL)-3a5bd9)
 
 *Human-Centred AI project · **Mind & Machine** · Final Year, 2026*
@@ -30,6 +30,7 @@ Open the app in your browser and start with the interests quiz. No installation 
 - [Features](#features)
 - [How it works](#how-it-works)
 - [Responsible AI by design](#responsible-ai-by-design)
+- [What Masari does not do](#what-masari-does-not-do)
 - [Quick start](#quick-start)
 - [Configuration](#configuration)
 - [Testing](#testing)
@@ -175,6 +176,23 @@ flowchart LR
 | **Safety** | Prompt-injection guard (inputs are data, not instructions), per-client rate limit, server-side lookup of quiz questions by ID. |
 | **Accessibility** | Arabic RTL and an English LTR interface, full keyboard use (arrow keys, Home and End move between the tabs), visible focus, ARIA live regions, and reduced-motion support. axe-core: 0 critical and 0 serious issues in both languages; tested by a team member with the NVDA screen reader. |
 
+## What Masari does not do
+
+- **It does not choose a pathway** for the student, and it does not say one pathway is better than another.
+  The interest result is a starting point for a conversation; the decision belongs to the student and their family.
+- **It does not predict** grades, success, total scores, university admission or careers.
+- **It does not replace** the school counsellor or the Ministry of Education. It points to them when it has no
+  reviewed source.
+- **It does not answer from the model's general knowledge.** Facts come only from the reviewed passages; when
+  none fits, it says so instead of guessing.
+- **There is no official Egyptian link** between interest results (Holland/RIASEC) and the pathways; Masari's
+  suggestion is a documented rule of this project, not a Ministry rule.
+- **It keeps no accounts and no personal data on the server.** Chats, notes and quiz results stay in the browser.
+- **It was not tested with real students under 18.** User tests use adults role-playing a student, a parent and a
+  counsellor, and testers were not recruited for disabilities, so the results cannot speak for those groups.
+- **It covers the Egyptian Baccalaureate only.** It can say how the Baccalaureate differs from Thanaweya Amma, as
+  its sources state, but it is not a guide to other school systems.
+
 ---
 
 ## Quick start
@@ -251,7 +269,7 @@ python -m pip install -r requirements-dev.txt
 python -m pytest -q
 ```
 
-**279 tests** cover the API, rate limiting, the Gemini adapter (fully faked, so no network is used),
+**286 tests** cover the API, rate limiting, the Gemini adapter (fully faked, so no network is used),
 citation checks, source splitting, memory and profile handling, the quiz helper, the quota-exhausted
 fallback, and RIASEC scoring.
 
@@ -314,7 +332,7 @@ Mind-Machine/
 │   │   ├── pathway_rules.json   # RIASEC → pathway rules
 │   │   ├── riasec_source.json   # Questionnaire provenance
 │   │   └── research_notes/      # Arabic transcriptions and verification notes
-│   ├── tests/               # 279 tests, incl. retrieval_cases.py
+│   ├── tests/               # 286 tests, incl. retrieval_cases.py
 │   ├── requirements.txt
 │   └── .env.example
 ├── frontend/
