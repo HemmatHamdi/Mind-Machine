@@ -33,6 +33,54 @@ TABS.forEach((t, i) => {
   };
 });
 
+/* ======================= Phone sidebar =======================
+   On narrow screens the tabs, notes, language and chat options move into one sidebar
+   (opened by the menu button), so the chat itself gets the whole screen. */
+const phone = matchMedia("(max-width:560px)");
+const side = $("side-nav"), sideBackdrop = $("side-backdrop"), menuBtn = $("menu-btn");
+function placeControls() {
+  const actions = document.querySelector(".top-actions");
+  if (phone.matches) {
+    $("side-actions").append(actions);
+    $("side-chat-tools").append($("new-chat"), $("tools-more"));
+  } else {
+    document.querySelector(".top-inner").append(actions);
+    $("chat-tools").append($("tools-more"), $("new-chat"));
+    closeSide(false);
+  }
+}
+function markSideTab() {
+  side.querySelectorAll(".side-item").forEach((b) => {
+    const on = $("tab-" + b.dataset.tab).getAttribute("aria-selected") === "true";
+    if (on) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current");
+  });
+}
+function openSide() {
+  markSideTab();
+  side.hidden = sideBackdrop.hidden = false;
+  requestAnimationFrame(() => { side.classList.add("open"); sideBackdrop.classList.add("open"); });
+  menuBtn.setAttribute("aria-expanded", "true");
+  (side.querySelector("[aria-current]") || side.querySelector(".side-item")).focus();
+}
+function closeSide(returnFocus = true) {
+  if (side.hidden) return;
+  side.classList.remove("open"); sideBackdrop.classList.remove("open");
+  menuBtn.setAttribute("aria-expanded", "false");
+  setTimeout(() => { side.hidden = sideBackdrop.hidden = true; }, 220);
+  if (returnFocus) menuBtn.focus();
+}
+menuBtn.onclick = openSide;
+$("side-close").onclick = () => closeSide();
+sideBackdrop.onclick = () => closeSide();
+side.addEventListener("keydown", (e) => { if (e.key === "Escape") closeSide(); });
+side.querySelectorAll(".side-item").forEach((b) => {
+  b.onclick = () => { closeSide(false); openTab(b.dataset.tab); };
+});
+["new-chat", "notes-open", "clear-chat"].forEach((id) =>
+  $(id).addEventListener("click", () => { if (phone.matches) closeSide(false); }));
+phone.addEventListener("change", placeControls);
+placeControls();
+
 /* ======================= Interests quiz ======================= */
 let items = [], scale = {}, types = {}, pathways = null, pathwayRules = null;
 const answers = {};
