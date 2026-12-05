@@ -158,16 +158,17 @@ body.chat-mode{height:100vh;height:100dvh;overflow:hidden;display:flex;flex-dire
   .top-inner{flex-wrap:nowrap;justify-content:flex-start;padding:6px 10px;gap:8px;min-height:0}
   .menu-btn{display:grid}
   .tabs{display:none}
-  .brand{gap:6px}.brand small{display:none}.brand b{font-size:1.05rem}
-  .brand-logo{height:30px}
-  :root{--top-h:52px}
-  .top{background:rgba(246,248,253,.9);border-bottom:0}
+  /* no bar on phones: only the menu button, sitting on the page itself */
+  .brand{display:none}
+  :root{--top-h:48px}
+  .top{background:transparent;-webkit-backdrop-filter:none;backdrop-filter:none;border-bottom:0}
+  .top-inner{padding:4px 6px}
   .suggestions{grid-template-columns:1fr}
   .hero{padding:24px 20px}
   /* chat: clean screen like a phone chat app, composer only at the bottom */
   .chat-inner{padding:12px 12px 8px}
   .empty{padding:.6rem 0}
-  .empty .hero-logo{height:72px}
+  .empty .hero-logo{height:48px;margin-bottom:2px}
   .empty h1{font-size:1.2rem}
   .empty .lead{font-size:.9rem;margin-bottom:.8rem}
   .sugg{padding:.5rem .8rem;font-size:.88rem}
@@ -177,7 +178,7 @@ body.chat-mode{height:100vh;height:100dvh;overflow:hidden;display:flex;flex-dire
   .composer textarea{font-size:.95rem;padding:.35rem .6rem}
   .send{width:36px;height:36px}
   .msg{gap:8px;margin:10px 0}
-  .avatar.bot-av{width:30px;height:30px}.avatar.user-av{width:34px}
+  .msg .avatar.bot-av{width:24px;height:24px}.msg .avatar.user-av{width:28px;margin-top:-2px}
   .msg.bot .bubble{padding:.6rem .85rem}
 }
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important;scroll-behavior:auto!important}}
