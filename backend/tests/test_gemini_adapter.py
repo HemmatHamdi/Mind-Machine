@@ -203,3 +203,30 @@ def test_opt_in_entrypoint_calls_fake_model_only_after_chat_request(
     assert response.json()["sources"][0]["url"] == "https://example.invalid/fictional"
     assert factories == ["synthetic-key"]
     assert len(interactions.calls) == 1
+
+
+def _adapter_with(output, knowledge):
+    interactions = FakeInteractions(output)
+    return GeminiAdapter(api_key="synthetic", knowledge=knowledge,
+                         client_factory=lambda _: SimpleNamespace(interactions=interactions))
+
+
+@pytest.mark.parametrize("output", ["[CHAT] اتكلم مع بابا بهدوء.", "اتكلم مع بابا بهدوء. [CHAT]"])
+def test_chat_tagged_support_reply_has_no_sources_even_when_passages_match(demo_knowledge, output):
+    # Counsellor test T3: a personal question that matched passages became "no source found".
+    reply = asyncio.run(_adapter_with(output, demo_knowledge).generate("المسار التجريبي"))
+    assert reply == "اتكلم مع بابا بهدوء."
+    assert "المصادر" not in reply and "http" not in reply
+
+
+def test_chat_tag_cannot_hide_uncited_or_linked_facts(demo_knowledge):
+    cited = asyncio.run(_adapter_with("[CHAT] معلومة [TEST1]", demo_knowledge).generate("المسار التجريبي"))
+    assert "https://example.invalid/fictional" in cited and "[CHAT]" not in cited
+    linked = asyncio.run(_adapter_with("[CHAT] شوف https://x.invalid", demo_knowledge).generate("المسار التجريبي"))
+    assert "x.invalid" not in linked and "مش لاقي إجابته" in linked
+
+
+def test_prompt_keeps_off_topic_messages_to_one_polite_line():
+    assert "Off-topic messages" in SYSTEM_INSTRUCTION
+    assert "ONE short polite sentence" in SYSTEM_INSTRUCTION
+    assert "[CHAT]" in SYSTEM_INSTRUCTION

@@ -3,6 +3,8 @@
 Source: 18REST, a short RIASEC-interest measure (PMC6967077), CC BY 4.0,
 18 items, 3 per Holland type. Item codes below are the paper's own codes.
 The Arabic wording is an Egyptian colloquial translation that a specialist has NOT reviewed.
+Wording made clearer after user test T3 (a school counsellor misread «العدد» as numbers);
+every item keeps its paper meaning and type. INT30: "scenarios" means stage sets here.
 The paper does not say which Baccalaureate pathway fits which type, so this
 module does not recommend a pathway. It only describes interests.
 
@@ -31,24 +33,24 @@ SCALE = {1: "مش بحبه خالص", 2: "مش بحبه", 3: "عادي", 4: "ب�
 
 # (paper item code, type, English wording from the paper, team Arabic translation)
 _RAW = [
-    ("INT1", "R", "Operate machines for producing machine parts.", "تشغّل ماكينات بتعمل قطع غيار."),
-    ("INT4", "R", "Perform maintenance on machines and tools.", "تصلّح الماكينات والعدد وتعملها صيانة."),
-    ("INT10", "R", "Calculate the area of geometric figures.", "تحسب مساحة الأشكال الهندسية."),
+    ("INT1", "R", "Operate machines for producing machine parts.", "تشغّل مكنة في مصنع بتعمل قطع غيار (زي قطع العربيات)."),
+    ("INT4", "R", "Perform maintenance on machines and tools.", "تصلّح المكن والأدوات وتعملها صيانة، زي ما الميكانيكي بيعمل."),
+    ("INT10", "R", "Calculate the area of geometric figures.", "تحسب مساحة الأشكال الهندسية (زي مساحة أوضة أو قطعة أرض)."),
     ("INT38", "I", "Read scientific papers and books.", "تقرا أبحاث وكتب علمية."),
     ("INT42", "I", "Perform analyses and lab experiments.", "تعمل تحاليل وتجارب في المعمل."),
-    ("INT43", "I", "Explain natural physical phenomena.", "تشرح إزاي بتحصل الظواهر الطبيعية والفيزيائية."),
-    ("INT30", "A", "Participate in the designing of scenarios for theater pieces.", "تشارك في تصميم ديكور وسيناريو لمسرحية."),
-    ("INT31", "A", "Perform an artistic presentation to an audience.", "تقدّم عرض فني قدام جمهور."),
-    ("INT32", "A", "Sing in a choir.", "تغني في كورال."),
-    ("INT26", "S", "Provide social services in communities and neighborhoods.", "تعمل خدمات اجتماعية لأهل منطقتك وحيّك."),
+    ("INT43", "I", "Explain natural physical phenomena.", "تشرح ليه بتحصل حاجات في الطبيعة، زي المطر أو البرق."),
+    ("INT30", "A", "Participate in the designing of scenarios for theater pieces.", "تشارك في تصميم ديكور مسرحية (شكل المسرح والمناظر)."),
+    ("INT31", "A", "Perform an artistic presentation to an audience.", "تقدّم عرض فني قدام جمهور (تمثيل، غُنا، أو عزف)."),
+    ("INT32", "A", "Sing in a choir.", "تغني مع مجموعة في كورال (فريق غُنا)."),
+    ("INT26", "S", "Provide social services in communities and neighborhoods.", "تشارك في خدمة أهل منطقتك، زي حملة تبرعات أو مساعدة كبار السن."),
     ("INT27", "S", "Provide guidance to individuals, groups or population about health and well-being.", "توعّي الناس بالصحة وإزاي ياخدوا بالهم من نفسهم."),
-    ("INT28", "S", "Be available to help people.", "تكون موجود دايمًا عشان تساعد الناس."),
-    ("INT11", "E", "Take part in strategic planning for companies.", "تشارك في وضع خطة كبيرة لشركة."),
-    ("INT13", "E", "Manage goals and performance of work teams.", "تدير فريق شغل وتتابع أهدافه وأداءه."),
-    ("INT18", "E", "Negotiate with customers.", "تتفاوض مع العملاء على السعر أو الاتفاق."),
-    ("INT48", "C", "Supervise the compliance with laws.", "تتابع إن الكل ملتزم بالقوانين."),
-    ("INT52", "C", "Analyze national and international economic scenarios.", "تحلل حالة الاقتصاد في مصر والعالم."),
-    ("INT54", "C", "Archive important documents and files.", "ترتّب وتأرشف الورق والملفات المهمة."),
+    ("INT28", "S", "Be available to help people.", "تكون الشخص اللي الناس بتلجأ له لما يحتاجوا مساعدة."),
+    ("INT11", "E", "Take part in strategic planning for companies.", "تشارك في وضع خطة لشركة للسنين الجاية (هتكبر إزاي وهتعمل إيه)."),
+    ("INT13", "E", "Manage goals and performance of work teams.", "تقود فريق وتتابع إن كل واحد بيعمل المطلوب منه."),
+    ("INT18", "E", "Negotiate with customers.", "تتفاوض مع الزباين على السعر لحد ما تتفقوا."),
+    ("INT48", "C", "Supervise the compliance with laws.", "تتابع إن الناس أو الشركات ملتزمة بالقوانين واللوايح."),
+    ("INT52", "C", "Analyze national and international economic scenarios.", "تتابع وتحلل الاقتصاد في مصر والعالم، زي ليه الأسعار بتغلى."),
+    ("INT54", "C", "Archive important documents and files.", "ترتّب الورق والملفات المهمة وتحفظها بنظام عشان تتلاقي بسهولة."),
 ]
 ITEMS = [{"id": i, "type": t, "en": en, "ar": ar} for i, t, en, ar in _RAW]
 _ORDER = list(TYPES)

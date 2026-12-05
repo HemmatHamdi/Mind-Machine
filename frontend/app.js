@@ -33,6 +33,54 @@ TABS.forEach((t, i) => {
   };
 });
 
+/* ======================= Phone sidebar =======================
+   On narrow screens the tabs, notes, language and chat options move into one sidebar
+   (opened by the menu button), so the chat itself gets the whole screen. */
+const phone = matchMedia("(max-width:560px)");
+const side = $("side-nav"), sideBackdrop = $("side-backdrop"), menuBtn = $("menu-btn");
+function placeControls() {
+  const actions = document.querySelector(".top-actions");
+  if (phone.matches) {
+    $("side-actions").append(actions);
+    $("side-chat-tools").append($("new-chat"), $("tools-more"));
+  } else {
+    document.querySelector(".top-inner").append(actions);
+    $("chat-tools").append($("tools-more"), $("new-chat"));
+    closeSide(false);
+  }
+}
+function markSideTab() {
+  side.querySelectorAll(".side-item").forEach((b) => {
+    const on = $("tab-" + b.dataset.tab).getAttribute("aria-selected") === "true";
+    if (on) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current");
+  });
+}
+function openSide() {
+  markSideTab();
+  side.hidden = sideBackdrop.hidden = false;
+  requestAnimationFrame(() => { side.classList.add("open"); sideBackdrop.classList.add("open"); });
+  menuBtn.setAttribute("aria-expanded", "true");
+  (side.querySelector("[aria-current]") || side.querySelector(".side-item")).focus();
+}
+function closeSide(returnFocus = true) {
+  if (side.hidden) return;
+  side.classList.remove("open"); sideBackdrop.classList.remove("open");
+  menuBtn.setAttribute("aria-expanded", "false");
+  setTimeout(() => { side.hidden = sideBackdrop.hidden = true; }, 220);
+  if (returnFocus) menuBtn.focus();
+}
+menuBtn.onclick = openSide;
+$("side-close").onclick = () => closeSide();
+sideBackdrop.onclick = () => closeSide();
+side.addEventListener("keydown", (e) => { if (e.key === "Escape") closeSide(); });
+side.querySelectorAll(".side-item").forEach((b) => {
+  b.onclick = () => { closeSide(false); openTab(b.dataset.tab); };
+});
+["new-chat", "notes-open", "clear-chat"].forEach((id) =>
+  $(id).addEventListener("click", () => { if (phone.matches) closeSide(false); }));
+phone.addEventListener("change", placeControls);
+placeControls();
+
 /* ======================= Interests quiz ======================= */
 let items = [], scale = {}, types = {}, pathways = null, pathwayRules = null;
 const answers = {};
@@ -151,12 +199,14 @@ function saveProfile() {
 function pathRow(name, value, first) {
   const r = el("div", "row" + (first ? " first" : ""));
   const t = el("div", "t");
-  t.append(el("b", "", name));
-  const tr = el("div", "track");
+  const pct = Math.round(value * 100);
+  // The percentage is shown next to the bar so the student can compare exact values.
+  t.append(el("b", "", name), el("span", "pct", "\u2066" + pct + "%\u2069"));
+  const track = el("div", "track");
   const i = el("i");
-  i.style.width = Math.round(value * 100) + "%";
-  tr.append(i);
-  r.append(t, tr);
+  i.style.width = pct + "%";
+  track.append(i);
+  r.append(t, track);
   return r;
 }
 
@@ -173,6 +223,7 @@ function renderResult() {
   Object.entries(s.scores).sort((a, b) => b[1] - a[1])
     .forEach(([n, v], k) => rp.append(pathRow(pathName(n), v, k === 0)));
   let note = tr("ده اقتراح من نظرية عامة (Holland)، مش قاعدة رسمية ولا متحقق منها في مصر. لو غيّرت إجاباتك النتيجة ممكن تتغير.", "This suggestion comes from a general theory (Holland). It is not an official rule and has not been verified in Egypt. If you change your answers, the result may change.");
+  note += tr(" النسبة جنب كل مسار هي مدى تطابق أبرز اهتماماتك مع المسار، مش احتمال نجاحك فيه.", " The percentage next to each pathway is how closely your top interests match it, not your chance of succeeding in it.");
   if (current.result.tie_broken_by_fixed_order) note += tr(" فيه تعادل في بعض الدرجات، فالترتيب بينهم بالترتيب الثابت RIASEC.", " Some scores are tied, so they are ordered by the fixed RIASEC order.");
   const interests = result.ranking.slice(0, 3);
   note += tr(" أبرز الاهتمامات اللي دخلت في المقارنة: ", " Top interests used in the match: ") + interests.map((type) => typeName(type, types)).join(tr("، ", ", ")) + ".";
@@ -1021,6 +1072,17 @@ $("clear-chat").onclick = () => {
   if (!confirm(tr("تمسح المحادثات ونتيجة الميول والتعليقات المحفوظة في المتصفح ده؟", "Delete the chats, interests result, notes and feedback saved in this browser?"))) return;
   [DB_KEY, OLD_KEY, PROFILE_KEY, FB_KEY, RATE_KEY, NOTES_KEY].forEach((key) => localStorage.removeItem(key));
   location.reload();
+};
+// On phones the chat options sit behind one button so the messages get the screen.
+$("tools-toggle").onclick = () => {
+  const open = $("tools-more").classList.toggle("open");
+  const btn = $("tools-toggle");
+  btn.setAttribute("aria-expanded", String(open));
+  btn.classList.toggle("close-x", open);
+  // Open: a red ✕ shows where to close the options; closed: the word "Options".
+  btn.textContent = open ? "✕" : tr("خيارات", "Options");
+  if (open) btn.setAttribute("aria-label", tr("اقفل الخيارات", "Close options"));
+  else btn.removeAttribute("aria-label");
 };
 if (privateMode) {
   document.querySelector(".saved-note").textContent = tr("جلسة مؤقتة. المحادثات السابقة مش متاحة هنا.", "Temporary session. Earlier chats are not available here.");
