@@ -14,7 +14,7 @@ Open the app in your browser and start with the interests quiz. No installation 
 ![Python](https://img.shields.io/badge/Python-3.12-3a5bd9?logo=python&logoColor=white)
 ![FastAPI](https://img.shields.io/badge/FastAPI-0.115+-14213d?logo=fastapi&logoColor=white)
 ![Gemini](https://img.shields.io/badge/Gemini-3.5%20Flash--Lite-6fa8ff?logo=googlegemini&logoColor=white)
-![Tests](https://img.shields.io/badge/tests-286%20passing-1f7a4d)
+![Tests](https://img.shields.io/badge/tests-297%20passing-1f7a4d)
 ![Language](https://img.shields.io/badge/UI-Arabic%20(RTL)-3a5bd9)
 
 *Human-Centred AI project · **Mind & Machine** · Final Year, 2026*
@@ -188,8 +188,14 @@ flowchart LR
 - **There is no official Egyptian link** between interest results (Holland/RIASEC) and the pathways; Masari's
   suggestion is a documented rule of this project, not a Ministry rule.
 - **It keeps no accounts and no personal data on the server.** Chats, notes and quiz results stay in the browser.
-- **It was not tested with real students under 18.** User tests use adults role-playing a student, a parent and a
-  counsellor, and testers were not recruited for disabilities, so the results cannot speak for those groups.
+- **Its user tests are small.** A few testers took part (secondary-school students, a parent and a school
+  counsellor); testers were not recruited for disabilities, so the results cannot speak for those groups.
+- **Its 18 interest questions are short and specific.** They come from a published short form (18REST): the
+  hands-on questions are about operating and repairing machines and measuring areas, and the organising
+  questions about rules and filing. In user tests, a student heading for engineering who did not enjoy the
+  machine questions got Engineering last, and a business student got Medicine first. We did not change the
+  questions or the pathway table to "fix" this, because that would leave the published source; instead the
+  result page explains its order («ليه طلعلي المسارات دي؟») and says this limit plainly.
 - **It covers the Egyptian Baccalaureate only.** It can say how the Baccalaureate differs from Thanaweya Amma, as
   its sources state, but it is not a guide to other school systems.
 
@@ -269,7 +275,7 @@ python -m pip install -r requirements-dev.txt
 python -m pytest -q
 ```
 
-**286 tests** cover the API, rate limiting, the Gemini adapter (fully faked, so no network is used),
+**297 tests** cover the API, rate limiting, the Gemini adapter (fully faked, so no network is used),
 citation checks, source splitting, memory and profile handling, the quiz helper, the quota-exhausted
 fallback, and RIASEC scoring.
 
@@ -332,7 +338,7 @@ Mind-Machine/
 │   │   ├── pathway_rules.json   # RIASEC → pathway rules
 │   │   ├── riasec_source.json   # Questionnaire provenance
 │   │   └── research_notes/      # Arabic transcriptions and verification notes
-│   ├── tests/               # 286 tests, incl. retrieval_cases.py
+│   ├── tests/               # 297 tests, incl. retrieval_cases.py
 │   ├── requirements.txt
 │   └── .env.example
 ├── frontend/

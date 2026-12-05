@@ -62,6 +62,11 @@ footer{color:var(--muted);font-size:.82rem;text-align:center;padding:8px 0 4px}
 .row{margin:.8rem 0}
 .row .t{display:flex;justify-content:space-between;gap:8px;font-size:.98rem}
 .row .t b{color:var(--ink);font-weight:600}
+.tentative{background:var(--warn);border-radius:14px;padding:.7rem .9rem;margin:0 0 .8rem;text-align:start}
+.tentative p{margin:0 0 .5rem;color:#5a3e00;font-weight:600}
+.tentative .btn{min-height:40px;padding:.4rem 1.1rem}
+.priority-changed{margin:.6rem 0 0;font-size:.92rem;color:#5a3e00;background:var(--warn);border-radius:12px;padding:.5rem .8rem}
+.explain-btn{margin-top:1rem;width:100%}
 .row .pct{color:#41507a;font-weight:700;font-size:.9rem;white-space:nowrap}
 .row.first .t b::before{content:"الأقرب: ";color:var(--ok);font-size:.85rem}
 .track{height:12px;background:#e6eaf8;border-radius:99px;overflow:hidden;margin-top:4px}

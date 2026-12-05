@@ -26,6 +26,7 @@ from knowledge import KnowledgeBase, NO_EVIDENCE_REPLY, NO_EVIDENCE_REPLY_EN, ci
 from security import ChatSecurity
 from pathway_fit import RULES as PATHWAY_RULES, suggest
 from riasec import ITEMS, SCALE, SOURCE, TYPES, score
+from explain import build_facts, fallback_text, notes_text
 
 load_dotenv(Path(__file__).with_name(".env"), encoding="utf-8-sig")
 logger = logging.getLogger("masari")
@@ -43,7 +44,7 @@ class ChatGenerator(Protocol):
                        profile: dict | None = None,
                        memory: list[dict] | None = None, *,
                        helper: dict | None = None, lang: str = "ar",
-                       simplify: bool = False) -> str: ...
+                       simplify: bool = False, explain: dict | None = None) -> str: ...
 
 
 class ChatTurn(BaseModel):
@@ -84,6 +85,12 @@ class HelperContext(BaseModel):
     question_id: str = Field(default="", max_length=20)
 
 
+class ScoreRequest(BaseModel):
+    answers: dict[str, int] = Field(default_factory=dict, max_length=len(ITEMS))
+    skipped: list[str] = Field(default_factory=list, max_length=len(ITEMS))
+    priority: str | None = Field(default=None, max_length=1)
+
+
 class ChatRequest(BaseModel):
     message: str = Field(min_length=1, max_length=MAX_MESSAGE_LENGTH)
     # Optional earlier turns so the model can follow the conversation.
@@ -92,8 +99,10 @@ class ChatRequest(BaseModel):
     memory: list[MemoryItem] = Field(default_factory=list, max_length=30)
     # "quiz_helper" = the small floating assistant on the interests and sources pages.
     # "simplify" = rewrite one earlier reply (sent as message) in simpler words.
-    mode: Literal["chat", "quiz_helper", "simplify"] = "chat"
+    # "explain_result" = explain the student's interests result (sent as their answers).
+    mode: Literal["chat", "quiz_helper", "simplify", "explain_result"] = "chat"
     context: HelperContext | None = None
+    result: ScoreRequest | None = None
     # Interface language: "en" asks the model to reply in English.
     lang: Literal["ar", "en"] = "ar"
 
@@ -107,12 +116,6 @@ class ChatRequest(BaseModel):
 
 # Static files (frontend) are served from the project root /frontend/ folder
 STATIC_DIR = Path(__file__).parent.parent / "frontend"
-
-
-class ScoreRequest(BaseModel):
-    answers: dict[str, int] = Field(default_factory=dict, max_length=len(ITEMS))
-    skipped: list[str] = Field(default_factory=list, max_length=len(ITEMS))
-    priority: str | None = Field(default=None, max_length=1)
 
 
 def create_app(
@@ -191,6 +194,8 @@ def create_app(
         """Returns {"reply": clean answer text, "sources": [{title, url, host, note, checked_on}]}."""
         if request.mode == "simplify":
             return await simplify_reply(request)
+        if request.mode == "explain_result":
+            return await explain_reply(request)
         question, notice = split_shopping_request(request.message)
         if not question:
             return {"reply": notice, "sources": []}
@@ -263,6 +268,27 @@ def create_app(
         body, _ = split_sources(reply, notices_by_id)
         return {"reply": body, "sources": [], "degraded": degraded}
 
+    async def explain_reply(request: ChatRequest) -> dict:
+        """Explains the result page in plain words. Facts come from the same scoring rules."""
+        if request.result is None:
+            raise HTTPException(status_code=422, detail="The interests result is missing.")
+        try:
+            facts = build_facts(request.result.answers, request.result.skipped, request.result.priority)
+        except ValueError as error:
+            raise HTTPException(status_code=422, detail=str(error)) from error
+        if generator is None or offline:
+            return {"reply": fallback_text(facts, request.lang), "sources": [], "degraded": generator is not None}
+        try:
+            reply = await generator.generate(request.message, lang=request.lang, explain=facts)
+            if reply == NO_EVIDENCE_REPLY:   # the model added a link or an ID: use the plain facts
+                return {"reply": fallback_text(facts, request.lang), "sources": [], "degraded": False}
+            body, _ = split_sources(reply, notices_by_id)
+            notes = notes_text(facts, request.lang)
+            return {"reply": (notes + "\n\n" + body) if notes else body, "sources": [], "degraded": False}
+        except Exception as exc:
+            log_fallback(exc)
+            return {"reply": fallback_text(facts, request.lang), "sources": [], "degraded": True}
+
     async def simplify_reply(request: ChatRequest) -> dict:
         """Rewrite an earlier reply in simpler words. Needs the model; adds no new facts."""
         unavailable = ("Simpler wording needs the AI service, which is not available right now."
@@ -320,6 +346,10 @@ def create_app(
         try:
             result = score(request.answers, skipped=request.skipped, priority=request.priority)
             result["holland_suggestion"] = suggest(result["ranking"])
+            if request.priority:
+                # Lets the page say when the chosen priority, not the answers, changed the first pathway.
+                base = score(request.answers, skipped=request.skipped)
+                result["first_without_priority"] = suggest(base["ranking"])["nearest"][0]
             return result
         except ValueError as error:
             raise HTTPException(status_code=422, detail=str(error)) from error
