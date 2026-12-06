@@ -74,9 +74,9 @@ designed so the **final choice always stays with the student and their family**.
 |:---:|:---:|:---:|
 | <img src="docs/screenshots/06-chat-answer.jpg" width="300"> | <img src="docs/screenshots/05-chat-thinking.jpg" width="300"> | <img src="docs/screenshots/07-chat-friendly.jpg" width="300"> |
 
-| Result + feedback | Sources and verification status | Mobile |
+| Result + feedback | Sources and verification status | Phone: chat and menu |
 |:---:|:---:|:---:|
-| <img src="docs/screenshots/04-result.jpg" width="300"> | <img src="docs/screenshots/08-sources.jpg" width="300"> | <img src="docs/screenshots/09-mobile-chat.jpg" width="150"> |
+| <img src="docs/screenshots/04-result.jpg" width="300"> | <img src="docs/screenshots/08-sources.jpg" width="300"> | <img src="docs/screenshots/09-mobile-chat.jpg" width="140" alt="Chat on a phone"> <img src="docs/screenshots/10-mobile-menu.jpg" width="140" alt="Phone sidebar menu"> |
 
 ---
 
