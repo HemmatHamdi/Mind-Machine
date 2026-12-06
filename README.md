@@ -132,9 +132,12 @@ designed so the **final choice always stays with the student and their family**.
   (left-to-right). English questions still reach the Arabic reviewed sources.
 
 ### 📱 On a phone
-- One slim row on every tab: a menu button and the three tabs, each with an icon.
-- The menu opens a **sidebar** (the page behind is blurred) with the Masari logo, notes, language and the chat
-  options; Tab and Shift+Tab stay inside it until it is closed. The chat composer is compact.
+- **Interests and Sources** keep the normal header: the Masari logo, notes and language, with the tabs below.
+- **In the chat**, one slim row holds a menu button and the three tabs. The menu opens a **sidebar** (the chat
+  behind is blurred) with the logo, notes, language and the chat options; Tab and Shift+Tab stay inside it until
+  it is closed.
+- The chat fits the part of the screen that is really visible, so the message box stays above the keyboard and
+  above a browser's own bottom bar. On a touch phone the keyboard closes after sending, so the reply has the screen.
 - The chat options button is labelled **«خيارات»** (Options) and turns into a red ✕ while open.
 
 ### 📚 Sources (المصادر)
