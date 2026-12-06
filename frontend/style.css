@@ -87,7 +87,7 @@ pre{white-space:pre-wrap;background:var(--soft);padding:.8rem;border-radius:10px
 summary{cursor:pointer;font-weight:600;color:var(--ink)}
 
 /* ---------- chat ---------- */
-body.chat-mode{height:100vh;height:100dvh;overflow:hidden;display:flex;flex-direction:column}
+body.chat-mode{height:100vh;height:100dvh;height:var(--app-h,100dvh);overflow:hidden;display:flex;flex-direction:column}
 .panel.chat{max-width:none;width:100%;padding:0;flex:1;min-height:0;display:flex;flex-direction:column}
 .chat-scroll{flex:1;overflow-y:auto;overflow-x:hidden;scroll-behavior:smooth}
 .chat-inner{max-width:46rem;margin:0 auto;padding:24px 16px 12px;min-height:100%;display:flex;flex-direction:column}
@@ -154,13 +154,19 @@ body.chat-mode{height:100vh;height:100dvh;overflow:hidden;display:flex;flex-dire
 #tools-toggle.close-x{color:#b3261e;border-color:#f0b8b2;background:#fff6f4;font-weight:800;min-width:2.4rem}
 .tools-more{display:contents}
 @media (max-width:560px){
-  /* phone header, same on every tab: one slim row = sidebar button + the three tabs.
-     The logo and the secondary tools (notes, language, chat options) live in the sidebar. */
-  .top-inner{flex-wrap:nowrap;justify-content:flex-start;padding:4px 8px;gap:6px;min-height:0}
-  .brand{display:none}
-  .menu-btn{display:grid;width:38px;height:38px}
-  .tabs{flex:1;justify-content:space-between;padding:3px}.tab{flex:1;padding:.3rem .3rem;font-size:.85rem}
-  :root{--top-h:48px}
+  /* phone header on Interests and Sources: logo + notes and language on one line, tabs on the next */
+  .top-inner{flex-wrap:wrap;padding:6px 10px;gap:6px 8px;min-height:0}
+  .brand{order:1;gap:6px}.brand small{display:none}.brand b{font-size:1.05rem}
+  .brand-logo{height:34px}
+  .top-actions{order:2}.top-actions .mini{padding:.2rem .65rem;font-size:.78rem}
+  .tabs{order:3;width:100%;justify-content:space-between;padding:3px}.tab{flex:1;padding:.3rem .4rem;font-size:.86rem}
+  :root{--top-h:88px}
+  /* phone chat: one slim row = sidebar button + the three tabs; the logo, notes, language
+     and chat options live in the sidebar */
+  .chat-mode .top-inner{flex-wrap:nowrap;justify-content:flex-start;padding:4px 8px;gap:6px}
+  .chat-mode .brand{display:none}
+  .chat-mode .menu-btn{display:grid;width:38px;height:38px}
+  .chat-mode .tabs{order:0;flex:1;width:auto}.chat-mode .tab{padding:.3rem .3rem;font-size:.85rem}
   .suggestions{grid-template-columns:1fr}
   .hero{padding:24px 20px}
   /* chat: clean screen like a phone chat app, composer only at the bottom */
