@@ -65,7 +65,17 @@ function closeSide(returnFocus = true) {
 menuBtn.onclick = openSide;
 $("side-close").onclick = () => closeSide();
 sideBackdrop.onclick = () => closeSide();
-side.addEventListener("keydown", (e) => { if (e.key === "Escape") closeSide(); });
+// While the sidebar is open, Tab and Shift+Tab stay inside it (the chat behind is covered).
+side.addEventListener("keydown", (e) => {
+  if (e.key === "Escape") { closeSide(); return; }
+  if (e.key !== "Tab") return;
+  const stops = [...side.querySelectorAll("button, a[href], input, select, textarea, [tabindex]:not([tabindex='-1'])")]
+    .filter((x) => !x.disabled && x.getClientRects().length);
+  if (!stops.length) return;
+  const first = stops[0], last = stops[stops.length - 1];
+  if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+  else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+});
 ["new-chat", "notes-open", "clear-chat"].forEach((id) =>
   $(id).addEventListener("click", () => { if (phone.matches) closeSide(false); }));
 phone.addEventListener("change", placeControls);
