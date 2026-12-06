@@ -33,11 +33,13 @@ Open the app in your browser and start with the interests quiz. No installation 
 - [What Masari does not do](#what-masari-does-not-do)
 - [Quick start](#quick-start)
 - [Configuration](#configuration)
+- [Milestone 4 walkthrough](#milestone-4-walkthrough)
 - [Testing](#testing)
 - [API](#api)
 - [Project structure](#project-structure)
 - [Course deliverables (docs)](#course-deliverables-docs)
 - [Sources and disclaimer](#sources-and-disclaimer)
+- [Deploy on Railway](#deploy-on-railway)
 
 ---
 
@@ -72,9 +74,9 @@ designed so the **final choice always stays with the student and their family**.
 |:---:|:---:|:---:|
 | <img src="docs/screenshots/06-chat-answer.jpg" width="300"> | <img src="docs/screenshots/05-chat-thinking.jpg" width="300"> | <img src="docs/screenshots/07-chat-friendly.jpg" width="300"> |
 
-| Result + feedback | Sources and verification status | Mobile |
+| Result + feedback | Sources and verification status | Phone: chat and menu |
 |:---:|:---:|:---:|
-| <img src="docs/screenshots/04-result.jpg" width="300"> | <img src="docs/screenshots/08-sources.jpg" width="300"> | <img src="docs/screenshots/09-mobile-chat.jpg" width="150"> |
+| <img src="docs/screenshots/04-result.jpg" width="300"> | <img src="docs/screenshots/08-sources.jpg" width="300"> | <img src="docs/screenshots/09-mobile-chat.jpg" width="140" alt="Chat on a phone"> <img src="docs/screenshots/10-mobile-menu.jpg" width="140" alt="Phone sidebar menu"> |
 
 ---
 
@@ -88,13 +90,19 @@ designed so the **final choice always stays with the student and their family**.
 - **Clear AI disclosure on the start screen:** the interest results use written rules; the chat and the quiz
   helper use AI (Gemini) and answer from reviewed official sources; the final decision belongs to the student
   and their family. The note under the chat box repeats that Masari uses AI and can make mistakes.
-- **Edit / undo** answers, **skip**, **pause**, and a **tentative result** after a few answers.
+- **Edit / undo** answers, **skip**, **pause**, and a **tentative result** after a few answers, clearly marked as
+  tentative until all questions are answered.
+- The result shows a **percentage next to each pathway** so the student can see how close they are.
+- **«ليه طلعلي المسارات دي؟»** opens the chat and explains, in plain words, why each pathway came where it did:
+  the server re-scores the answers and gives the model only these facts, so the explanation matches the page.
 - **Interest importance (principle feature):** choose «أهم اهتمام بالنسبة لك؟» on the result page; that interest
-  counts double in the ranking, the pathways update, and Undo restores the previous result.
+  counts double in the ranking, the pathways update, and Undo restores the previous result. If this changes the
+  first pathway, the page says so.
 - Optional **"رأيك يهمنا"** feedback form with an optional reason (anonymous; can also go to a Google Sheet).
 
 ### 💬 Ask Masari (اسأل مساري)
-- A **ChatGPT-style chat** in Egyptian Arabic: greetings, stress, and small talk are welcome.
+- A **ChatGPT-style chat** in Egyptian Arabic: greetings, stress, and small talk are welcome. Replies are kept
+  short, and casual or off-topic replies carry no sources.
 - **Every fact is grounded** in reviewed passages. The answer text stays clean, and the **sources appear as a
   numbered, clickable list under the reply**, each with a short provenance note.
 - Shows **"thinking" steps** while it works, then **types the reply live**, with "فكّر لمدة X ثواني" above it.
@@ -122,6 +130,12 @@ designed so the **final choice always stays with the student and their family**.
 - **«📝 ملاحظاتي»** at the top: personal notes to discuss with family or the counsellor, saved only on the device.
 - **English / العربية** switch: the whole interface, the quiz questions and the chat replies switch to English
   (left-to-right). English questions still reach the Arabic reviewed sources.
+
+### 📱 On a phone
+- One slim row on every tab: a menu button and the three tabs, each with an icon.
+- The menu opens a **sidebar** (the page behind is blurred) with the Masari logo, notes, language and the chat
+  options; Tab and Shift+Tab stay inside it until it is closed. The chat composer is compact.
+- The chat options button is labelled **«خيارات»** (Options) and turns into a red ✕ while open.
 
 ### 📚 Sources (المصادر)
 - Every passage with its publisher, review date, and status: **verified** (official Gazette text) or
@@ -170,11 +184,11 @@ flowchart LR
 |---|---|
 | **Grounded, never guessing** | Facts only from reviewed passages; citation IDs are verified server-side; the prompt forbids "probably / usually" claims. |
 | **Human stays in control** | The quiz is rule-based and transparent; the bot never chooses a pathway or predicts success. |
-| **Transparency** | The start screen says which parts use AI and which use written rules, what the answers are based on, and that the final decision is the family's. |
+| **Transparency** | The start screen says which parts use AI and which use written rules, what the answers are based on, and that the final decision is the family's. The result page explains its own order («ليه طلعلي المسارات دي؟»). |
 | **Honest provenance** | Each source shows whether it is the official text or a media report, plus its review date. |
 | **Privacy** | No accounts and no names. Chats live only in the user's browser. Only the question and short context are sent to the model. |
 | **Safety** | Prompt-injection guard (inputs are data, not instructions), per-client rate limit, server-side lookup of quiz questions by ID. |
-| **Accessibility** | Arabic RTL and an English LTR interface, full keyboard use (arrow keys, Home and End move between the tabs), visible focus, ARIA live regions, and reduced-motion support. axe-core: 0 critical and 0 serious issues in both languages; tested by a team member with the NVDA screen reader. |
+| **Accessibility** | Arabic RTL and an English LTR interface, full keyboard use (arrow keys, Home and End move between the tabs; the phone sidebar keeps focus inside it), visible focus, ARIA live regions, and reduced-motion support. axe-core: 0 critical and 0 serious issues in both languages; tested by a team member with the NVDA screen reader. |
 
 ## What Masari does not do
 
@@ -188,8 +202,9 @@ flowchart LR
 - **There is no official Egyptian link** between interest results (Holland/RIASEC) and the pathways; Masari's
   suggestion is a documented rule of this project, not a Ministry rule.
 - **It keeps no accounts and no personal data on the server.** Chats, notes and quiz results stay in the browser.
-- **Its user tests are small.** A few testers took part (secondary-school students, a parent and a school
-  counsellor); testers were not recruited for disabilities, so the results cannot speak for those groups.
+- **Its user tests are small.** Five testers took part (two secondary-school students, two parents and a school
+  counsellor; mean SUS 85, task success 96%). Testers were not recruited for disabilities, so the results cannot
+  speak for those groups.
 - **Its 18 interest questions are short and specific.** They come from a published short form (18REST): the
   hands-on questions are about operating and repairing machines and measuring areas, and the organising
   questions about rules and filing. In user tests, a student heading for engineering who did not enjoy the
@@ -308,6 +323,7 @@ Runs are kept in `eval/results/` so before-and-after results can be compared.
 | `GET` | `/` | The web app |
 | `GET` | `/health` | Health check |
 | `POST` | `/chat` | `{message, history?, memory?, profile?, mode?, context?}` → `{reply, sources[], degraded}` |
+| `GET` | `/pathways/compare` | Subject table that compares the four pathways |
 | `GET` | `/riasec/items` | The 18 questions, answer scale, and pathway rules |
 | `POST` | `/riasec/score` | `{answers}` → scores, ranking, and pathway suggestion (no AI) |
 | `GET` | `/sources` | All reviewed passages with provenance |
@@ -315,7 +331,8 @@ Runs are kept in `eval/results/` so before-and-after results can be compared.
 | `GET` | `/docs` | Interactive OpenAPI docs |
 
 `mode: "quiz_helper"` with `context: {page, question_id}` powers the floating helper; the server looks the
-question up by its ID.
+question up by its ID. `mode: "simplify"` rewrites a reply in simpler words, and `mode: "explain_result"`
+explains the student's interests result from their answers.
 
 ---
 
@@ -331,6 +348,7 @@ Mind-Machine/
 │   ├── reply_format.py      # Splits a reply into clean text + structured sources
 │   ├── riasec.py            # 18 RIASEC items and rule-based scoring
 │   ├── pathway_fit.py       # Holland-based pathway suggestion
+│   ├── explain.py           # Plain facts for «ليه طلعلي المسارات دي؟» (re-scored on the server)
 │   ├── security.py          # Per-client rate limiting (no login)
 │   ├── data/
 │   │   ├── baccalaureate.json   # Expanded reviewed corpus (Decree 150/2026, laws, Ministry pages)
@@ -341,18 +359,20 @@ Mind-Machine/
 │   ├── tests/               # 298 tests, incl. retrieval_cases.py
 │   ├── requirements.txt
 │   └── .env.example
+├── eval/                    # 36-prompt evaluation harness and saved runs
 ├── frontend/
 │   ├── index.html           # Tabs: Interests · Ask Masari · Sources, plus the floating helper
 │   ├── app.js               # Quiz, chat, memory, helper, thinking and typing
 │   ├── style.css
 │   ├── render-reply.js      # Safe Markdown rendering of replies
-│   ├── config.js            # Optional feedback endpoint
+│   ├── config.js            # Optional feedback and ratings endpoints
 │   └── logo*.svg / user-avatar.svg
 └── docs/
+    ├── apps-script/         # Google Sheet script for the ratings
     ├── assets/              # Logo and character artwork
     ├── screenshots/         # Images used in this README
     ├── sources/             # Decree 150/2026 (scanned Gazette copy)
-    └── week-02 … week-06-07 # Course deliverables (see below)
+    └── week-02 … week-08-09 # Course deliverables (see below)
 ```
 
 ---
@@ -364,7 +384,7 @@ Mind-Machine/
 | [Week 2](docs/week-02) | Problem framing and research (`Week 02.pdf/.docx`), Claude and Gemini exploration notes |
 | [Week 3](docs/week-03) | `Week 03.pdf/.docx` |
 | [Week 4](docs/week-04) | `Week 04.pdf/.docx` |
-| [Week 5](docs/week-05) | Architecture report, [diagrams](docs/week-05/diagrams) (Mermaid), demo video, Shneiderman's 8 Golden Rules checklist, prompt log v2 (OpenCode, Claude Code and Codex, 86 entries) |
+| [Week 5](docs/week-05) | Architecture report, [diagrams](docs/week-05/diagrams) (Mermaid), demo video, Shneiderman's 8 Golden Rules checklist, prompt log |
 | [Weeks 6–7](docs/week-06-07) | Design pack, accessibility plan, test set, prompt log, onboarding storyboard and journey maps, feature choice board |
 | [Weeks 8–9](docs/week-08-09) | Test results (evaluation runs, metrics, Choice Board, accessibility and NVDA checks, the user test T1-T5: SUS 85, task success 96%, and the team's label review), fix log (with the user-test results and the top 3 fixes), accessibility pass, feature evidence and prompt log (OpenCode, Claude Code and Codex) |
 | [Sources](docs/sources) | Scanned copy of Decree 150/2026 used to verify the corpus |
