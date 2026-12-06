@@ -16,6 +16,7 @@ function openTab(name, focus) {
     $("panel-" + t).hidden = !on;
   });
   document.body.classList.toggle("chat-mode", name === "chat");
+  placeControls();   // the phone sidebar is only used on the chat tab
   // Moving with the arrow keys keeps focus on the tabs, so the next arrow still switches tabs.
   // A click on «اسأل مساري» puts the cursor straight in the message box.
   if (focus) $("tab-" + name).focus();
@@ -33,14 +34,28 @@ TABS.forEach((t, i) => {
   };
 });
 
+/* ======================= Visible screen height =======================
+   Some phone browsers (e.g. Opera) put their own bar over the bottom of the page, and the
+   keyboard covers it too. The chat takes the height of the part of the screen that is really
+   visible, so the message box always sits just above the bar or the keyboard. */
+const vv = window.visualViewport;
+function fitScreen() {
+  document.documentElement.style.setProperty("--app-h", Math.round(vv ? vv.height : window.innerHeight) + "px");
+  if (document.body.classList.contains("chat-mode") && window.scrollY) window.scrollTo(0, 0);
+}
+if (vv) { vv.addEventListener("resize", fitScreen); vv.addEventListener("scroll", fitScreen); }
+window.addEventListener("resize", fitScreen);
+fitScreen();
+
 /* ======================= Phone sidebar =======================
-   On narrow screens the tabs stay in one slim row; notes, language and chat options move
-   into a sidebar (opened by the menu button), so the chat gets most of the screen. */
+   Only on the chat tab of a phone: the tabs stay in one slim row; the logo, notes, language
+   and chat options move into a sidebar (opened by the menu button), so the chat gets most of
+   the screen. Interests and Sources keep the normal header with the logo. */
 const phone = matchMedia("(max-width:560px)");
 const side = $("side-nav"), sideBackdrop = $("side-backdrop"), menuBtn = $("menu-btn");
 function placeControls() {
   const actions = document.querySelector(".top-actions");
-  if (phone.matches) {
+  if (phone.matches && document.body.classList.contains("chat-mode")) {
     $("side-actions").append(actions);
     $("side-chat-tools").append($("new-chat"), $("tools-more"));
   } else {
@@ -809,6 +824,9 @@ async function ask(text, extra = {}, steps = CHAT_STEPS) {
   text = text.trim();
   if (!text || busy) return;
   busy = true;
+  // On a touch phone, close the keyboard after sending so the reply has the whole screen
+  // and the message box goes back to the bottom.
+  if (phone.matches && matchMedia("(pointer:coarse)").matches) msg.blur();
   $("chat-status").textContent = SENDING;
   autosize();
   const submittedDraft = msg.value.trim() === text ? msg.value : "";
