@@ -14,7 +14,7 @@ Open the app in your browser and start with the interests quiz. No installation 
 ![Python](https://img.shields.io/badge/Python-3.12-3a5bd9?logo=python&logoColor=white)
 ![FastAPI](https://img.shields.io/badge/FastAPI-0.115+-14213d?logo=fastapi&logoColor=white)
 ![Gemini](https://img.shields.io/badge/Gemini-3.5%20Flash--Lite-6fa8ff?logo=googlegemini&logoColor=white)
-![Tests](https://img.shields.io/badge/tests-297%20passing-1f7a4d)
+![Tests](https://img.shields.io/badge/tests-298%20passing-1f7a4d)
 ![Language](https://img.shields.io/badge/UI-Arabic%20(RTL)-3a5bd9)
 
 *Human-Centred AI project · **Mind & Machine** · Final Year, 2026*
@@ -275,7 +275,7 @@ python -m pip install -r requirements-dev.txt
 python -m pytest -q
 ```
 
-**297 tests** cover the API, rate limiting, the Gemini adapter (fully faked, so no network is used),
+**298 tests** cover the API, rate limiting, the Gemini adapter (fully faked, so no network is used),
 citation checks, source splitting, memory and profile handling, the quiz helper, the quota-exhausted
 fallback, and RIASEC scoring.
 
@@ -338,7 +338,7 @@ Mind-Machine/
 │   │   ├── pathway_rules.json   # RIASEC → pathway rules
 │   │   ├── riasec_source.json   # Questionnaire provenance
 │   │   └── research_notes/      # Arabic transcriptions and verification notes
-│   ├── tests/               # 297 tests, incl. retrieval_cases.py
+│   ├── tests/               # 298 tests, incl. retrieval_cases.py
 │   ├── requirements.txt
 │   └── .env.example
 ├── frontend/

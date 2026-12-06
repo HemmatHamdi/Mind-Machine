@@ -6,6 +6,7 @@ explanation always matches what the student saw. The model only puts these facts
 friendly words; `fallback_text` says the same thing when the model is unavailable.
 """
 
+import math
 from collections import Counter
 
 from pathway_fit import RULES, suggest
@@ -40,6 +41,15 @@ def _join(words: list[str], en: bool) -> str:
     if len(words) < 2:
         return "".join(words)
     return (", ".join(words[:-1]) + " and " + words[-1]) if en else ("، ".join(words[:-1]) + " و" + words[-1])
+
+
+def page_percent(value: float) -> int:
+    """Percentage rounded like the result page (JavaScript Math.round: .5 goes up).
+
+    Python's round() sends .5 to the even number (22.5 -> 22), so the explanation could
+    say 22% while the page shows 23%.
+    """
+    return math.floor(value * 100 + 0.5)
 
 
 def pathway_needs() -> dict[str, list[str]]:
@@ -81,7 +91,7 @@ def build_facts(answers: dict[str, int], skipped: list[str] | None = None,
     pathways = []
     for rank, (name, value) in enumerate(ranked, start=1):
         pathways.append({
-            "rank": rank, "name_ar": _short(name), "name_en": _name_en(name), "percent": round(value * 100),
+            "rank": rank, "name_ar": _short(name), "name_en": _name_en(name), "percent": page_percent(value),
             "matching_interests": [FRIENDLY[t][0] for t in needs[name] if t in top3],
             "missing_interests": [FRIENDLY[t][0] for t in needs[name] if t not in top3],
             "matching_en": [FRIENDLY[t][1] for t in needs[name] if t in top3],

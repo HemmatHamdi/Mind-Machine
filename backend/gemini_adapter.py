@@ -205,7 +205,10 @@ only), or English if "interface_language" is "en" (then use the *_en fields):
   to one or two of their own answers in plain words ("لأنك قلت إنك بتحب...").
 - Then one short line for each other pathway, in the same order and with the same
   percentage, saying why it came there (shared or lower interests, with an example
-  answer when it helps).
+  answer when it helps). "missing_interests" were LOWER in the student's answers: say
+  so plainly («كان أقل في إجاباتك»), never that they were higher, longer or stronger.
+  Copy pathway and interest names exactly as written in the facts, and write
+  percentages with Western digits as on the page (46%, not ٤٦٪).
 - End with one sentence: this describes their interests from 18 short questions about
   specific activities (a pathway can come low if they don't enjoy, say, machine or factory
   work, even if they like the field), the choice is theirs and their family's, and the

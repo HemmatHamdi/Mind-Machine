@@ -2,11 +2,12 @@
 
 import asyncio
 import json
+import math
 from types import SimpleNamespace
 
 from fastapi.testclient import TestClient
 
-from explain import build_facts, fallback_text, pathway_needs
+from explain import build_facts, fallback_text, page_percent, pathway_needs
 from gemini_adapter import EXPLAIN_INSTRUCTION, GeminiAdapter
 from main import create_app
 from pathway_fit import suggest
@@ -21,7 +22,16 @@ def test_facts_match_the_result_page_order_and_percentages():
     facts = build_facts(ANSWERS)
     page = sorted(suggest(score(ANSWERS)["ranking"])["scores"].items(), key=lambda kv: -kv[1])
     assert [(p["name_ar"], p["percent"]) for p in facts["pathways"]] == [
-        (name.replace("مسار ", ""), round(v * 100)) for name, v in page]
+        (name.replace("مسار ", ""), math.floor(v * 100 + 0.5)) for name, v in page]
+
+
+def test_percent_rounds_half_up_like_the_page():
+    # These answers give Engineering 22.5%: the page (JavaScript Math.round) shows 23%.
+    picks = [1, 2, 1, 3, 4, 4, 4, 3, 4, 1, 2, 2, 2, 1, 1, 3, 2, 1]
+    answers = {item["id"]: picks[k] + 1 for k, item in enumerate(ITEMS)}
+    eng = next(p for p in build_facts(answers)["pathways"] if "الهندسة" in p["name_ar"])
+    assert eng["percent"] == 23
+    assert page_percent(0.225) == 23 and page_percent(0.224) == 22
 
 
 def test_engineering_ranks_low_because_hands_on_answers_were_low():
