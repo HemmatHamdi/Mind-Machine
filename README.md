@@ -366,7 +366,7 @@ Mind-Machine/
 | [Week 4](docs/week-04) | `Week 04.pdf/.docx` |
 | [Week 5](docs/week-05) | Architecture report, [diagrams](docs/week-05/diagrams) (Mermaid), demo video, Shneiderman's 8 Golden Rules checklist, prompt log v2 (OpenCode, Claude Code and Codex, 86 entries) |
 | [Weeks 6–7](docs/week-06-07) | Design pack, accessibility plan, test set, prompt log, onboarding storyboard and journey maps, feature choice board |
-| [Weeks 8–9](docs/week-08-09) | Accessibility pass v2 (axe, keyboard, NVDA), fix log v2 and v3 (user-test results and the top 3 fixes), feature evidence v2 and v3, accessibility pass v3 (the user-test fixes), test results v2 and the team's label review, user test kit, the testers' pages (consent, tasks, SUS; no answer key) and the filled results sheet (T1-T5: SUS 85, task success 96%), prompt log v2 (OpenCode, Claude Code and Codex, 86 entries) |
+| [Weeks 8–9](docs/week-08-09) | Test results (evaluation runs, metrics, Choice Board, accessibility and NVDA checks, the user test T1-T5: SUS 85, task success 96%, and the team's label review), fix log (with the user-test results and the top 3 fixes), accessibility pass, feature evidence and prompt log (OpenCode, Claude Code and Codex) |
 | [Sources](docs/sources) | Scanned copy of Decree 150/2026 used to verify the corpus |
 
 More detail on how each source was reviewed is in [`backend/README.md`](backend/README.md) and
